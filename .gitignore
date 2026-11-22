@@ -1,0 +1,6 @@
+__pycache__/
+.streamlit/secrets.toml
+data/waste_log.csv
+.venv/
+model/zeroplate_model.joblib
+.DS_Store

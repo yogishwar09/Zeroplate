@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroPlate platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an operations console a real food-service company would run: calm, dense, numbers first.
+   IDEA: the mess kitchen's control room: forecast board, cooking ticket, dispatch desk, audit report.
+   PICTURE: each view leads with its live working chart: forecast ranges, live service curve, dispatch map.
+   COLOUR and TYPE: banana-leaf green shell, turmeric highlights, chili for waste and risk; Archivo 800 + Inter.
+   LAYOUT: left rail navigation above 900px, scrolling tab row below; view header, KPI row, main chart, detail. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0e1511);--ink:light-dark(#13221a,#e7efe9);--mute:light-dark(#5a6b60,#9cb0a2);
+ --leaf:light-dark(#1d6a3c,#2f8a55);--rail:light-dark(#123f25,#0a1f13);--railInk:#e9f5ed;
+ --tur:light-dark(#e9ad00,#f2b705);--chili:light-dark(#cc3a24,#ff6b52);--sky:light-dark(#2563c9,#6ea2ff);
+ --card:light-dark(#f4f8f5,#152019);--line:light-dark(#dce6df,#283a2e);--grey:light-dark(#b7c3bb,#4d5e52);
+ --good:light-dark(#1d6a3c,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+aside{background:var(--rail);color:var(--railInk);padding:24px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:20px}
+.logo{font:800 26px Archivo,sans-serif;display:flex;align-items:center;gap:10px}
+.logo svg{flex:none}
+aside nav{display:grid;gap:4px}
+aside nav a,.tabs a{color:inherit;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;gap:10px}
+aside nav a:hover{background:rgba(255,255,255,.07)}
+aside nav a[aria-current=page]{background:var(--tur);color:#1b1500}
+.railfoot{margin-top:auto;font-size:13px;opacity:.75;line-height:1.5}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd08f;margin-right:6px}
+.tabs{display:none;background:var(--rail);color:var(--railInk);padding:10px 12px;gap:4px;overflow-x:auto;position:sticky;top:0;z-index:5}
+.tabs a{flex:none;font-size:14px}.tabs a[aria-current=page]{background:var(--tur);color:#1b1500}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{display:none}.tabs{display:flex}}
+main{padding:clamp(20px,3.5vw,44px) max(4vw,16px);max-width:1280px;width:100%}
+.vh{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.vh h1{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+.vh p{margin:6px 0 0;color:var(--mute);max-width:68ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:800 clamp(22px,2.8vw,30px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi em{font-style:normal;font-size:13px;font-weight:600}
+.up{color:var(--good)}.down{color:var(--chili)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h3{font-size:17px;margin:0 0 4px}
+.panel .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.g2e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.side{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.g2,.side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.g2e{grid-template-columns:minmax(0,1fr)}}
+.stack-gap{display:grid;gap:18px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+select,input[type=date],input[type=number]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:500 15px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+input[type=range]{width:100%;accent-color:var(--leaf);min-height:44px}
+.btn{background:var(--leaf);color:#fff;border:0;border-radius:12px;padding:11px 18px;font:700 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--tur);outline-offset:2px}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.s{min-height:220px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.p-good{background:light-dark(#dff3e6,#173a25);color:var(--good)}
+.p-warn{background:light-dark(#fff1c7,#3a3010);color:light-dark(#8a6400,#f2c94c)}
+.p-bad{background:light-dark(#fde3de,#3d1b16);color:var(--chili)}
+.p-info{background:light-dark(#e1ebfb,#18263f);color:var(--sky)}
+.hbar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;gap:10px;align-items:center;margin:7px 0;font-size:14.5px}
+.hbar .t{height:12px;border-radius:6px;background:var(--chili)}
+.hbar .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wf{display:grid;gap:6px}
+.wf .r{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14.5px}
+.wf .track{position:relative;height:20px}
+.wf .seg{position:absolute;top:0;height:20px;border-radius:5px}
+.feed{display:grid;gap:10px}
+.feed div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:14.5px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.week div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.week b{display:block;font:800 20px Archivo,sans-serif}
+.week small{display:block;color:var(--mute);font-size:13px}
+.week .bar{height:6px;border-radius:3px;background:var(--leaf);margin:8px auto 0}
+@media(max-width:600px){.week{grid-template-columns:repeat(4,minmax(0,1fr))}.hbar,.wf .r{grid-template-columns:minmax(0,110px) minmax(0,1fr) 60px}}
+.decision{border-left:5px solid var(--tur);background:light-dark(#fff8df,#29230f);padding:14px 16px;border-radius:10px;font-size:15.5px}
+.decision b.big{font:800 22px Archivo,sans-serif;display:block;margin-bottom:4px}
+.pipe{display:flex;gap:6px;flex-wrap:wrap}
+.pipe span{font-size:12.5px;padding:3px 8px;border-radius:999px;background:var(--line);color:var(--mute);white-space:nowrap}
+.pipe span.on{background:var(--leaf);color:#fff}
+.timer{font:800 18px Archivo,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.arch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
+.arch div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;position:relative}
+.arch b{display:block;font-family:Archivo,sans-serif;margin-bottom:4px}
+.arch div:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:42%;color:var(--mute);font-weight:700}
+@media(max-width:900px){.arch{grid-template-columns:minmax(0,1fr)}.arch div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-16px}}
+.menu7{display:grid;grid-template-columns:90px repeat(7,minmax(0,1fr));gap:6px;font-size:13.5px}
+.menu7 div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;line-height:1.3}
+.menu7 .h{background:transparent;border:0;font-weight:700;color:var(--mute);padding:4px}
+.menu7 .fixed{border-color:var(--tur)}
+pre.report{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;font:14.5px/1.6 Inter,sans-serif;margin:0}
+.muted{color:var(--mute);font-size:14px}
+section[hidden]{display:none}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13.5px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs"></div>
+<div class="app">
+<aside>
+  <div class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#f2b705" stroke-width="3"/><circle cx="15" cy="15" r="7" fill="#5fd08f"/></svg>ZeroPlate</div>
+  <nav id="rail"></nav>
+  <div class="railfoot"><span class="dot"></span>Forecast engine online<br>Random Forest · 2 models<br>Demo site: 800-student hostel mess<br>Data: synthetic, 144 days</div>
+</aside>
+<main>
+
+<!-- COMMAND CENTRE -->
+<section id="v-command">
+  <div class="vh"><div><h1>Command centre</h1><p>Today's operation at a glance: what's coming, what's at risk, and what ZeroPlate has already saved.</p></div></div>
+  <div class="kpis" id="cKpis"></div>
+  <div class="g2">
+    <div class="panel"><h3>Next 7 days: forecast turnout and food to cook</h3><p class="sub">Uses the planned menu. Taller bar means more food needed.</p><div class="week" id="week"></div>
+      <h3 style="margin-top:22px">Waste before and after ZeroPlate</h3><p class="sub">Held-out test, <span id="testP"></span></p><div class="fig s"><svg id="cmpChart" role="img" aria-label="Daily food wasted, usual method versus ZeroPlate"></svg></div>
+      <div class="legend"><span><i style="background:var(--chili)"></i>Usual method</span><span><i style="background:var(--leaf)"></i>ZeroPlate</span></div>
+    </div>
+    <div class="panel"><h3>Alerts and actions</h3><p class="sub">Generated from the forecast, live service and dispatch</p><div class="feed" id="feed"></div></div>
+  </div>
+  <div class="panel" style="margin-top:18px"><h3>How the platform works</h3><p class="sub">From raw signals to decisions in the kitchen and at the NGO</p>
+    <div class="arch">
+      <div><b>Signals</b>Mess attendance, menu, academic calendar, weather, campus events, leftover weights</div>
+      <div><b>Feature pipeline</b>Calendar flags, learned dish popularity, menu pairing effects, run-out correction</div>
+      <div><b>Forecast models</b>Random Forest for kg per dish and turnout per meal, with error ranges from backtests</div>
+      <div><b>Optimiser</b>Newsvendor model picks the cook quantity that minimises waste cost plus hunger cost</div>
+      <div><b>Actions</b>Kitchen sheet, live batch decisions, NGO dispatch with safety timer, ESG reporting</div>
+    </div>
+  </div>
+</section>
+
+<!-- FORECAST & OPTIMISE -->
+<section id="v-forecast" hidden>
+  <div class="vh"><div><h1>Forecast &amp; optimise</h1><p>Plan tomorrow's cooking. Every dish gets a forecast range, a cost-optimal quantity, and the risk of waste or running out.</p></div></div>
+  <div class="side">
+    <div class="panel">
+      <h3>Conditions</h3>
+      <label for="date">Date</label><input type="date" id="date">
+      <label>What's happening</label>
+      <div class="chips" id="flags">
+        <button class="chip" data-f="ex" aria-pressed="false">Exam week</button>
+        <button class="chip" data-f="ho" aria-pressed="false">Holiday</button>
+        <button class="chip" data-f="ev" aria-pressed="false">Fest / event</button>
+        <button class="chip" data-f="rn" aria-pressed="false">Rain</button>
+      </div>
+      <label>Weather</label>
+      <div class="chips" id="temps"><button class="chip" data-t="cool" aria-pressed="false">Cool</button><button class="chip" data-t="mild" aria-pressed="true">Mild</button><button class="chip" data-t="hot" aria-pressed="false">Hot</button></div>
+      <h3 style="margin-top:20px">Menu</h3>
+      <label for="m-Breakfast">Breakfast</label><select id="m-Breakfast"></select>
+      <label for="m-Lunch">Lunch curry</label><select id="m-Lunch"></select>
+      <label for="m-Dinner">Dinner curry</label><select id="m-Dinner"></select>
+      <label for="dessert">Dinner dessert</label><select id="dessert"></select>
+      <h3 style="margin-top:20px">Optimiser</h3>
+      <label for="cu">Cost of a student going hungry: <span id="cuv"></span> per kg short</label>
+      <input type="range" id="cu" min="60" max="900" step="30">
+      <p class="muted" id="crTxt" style="margin:0"></p>
+    </div>
+    <div class="stack-gap">
+      <div class="kpis" id="fKpis" style="margin:0"></div>
+      <div class="panel">
+        <h3>Dish-by-dish plan</h3><p class="sub">Bars show the 80% forecast range. Dark tick is the optimal quantity, grey tick is what the kitchen cooks today.</p>
+        <div class="scroll"><table id="planTable"></table></div>
+        <p style="margin:14px 0 0"><button class="btn alt" id="copyPlan">Copy kitchen sheet</button> <span class="muted" id="copyMsg"></span></p>
+      </div>
+      <div class="panel">
+        <div class="vh" style="margin:0 0 6px"><div><h3>Why this turnout? Explainable forecast</h3><p class="sub" style="margin:0">How each condition moves the predicted headcount from a normal weekday</p></div>
+          <div class="chips" id="wfMeal"><button class="chip" data-m="Breakfast" aria-pressed="false">Breakfast</button><button class="chip" data-m="Lunch" aria-pressed="true">Lunch</button><button class="chip" data-m="Dinner" aria-pressed="false">Dinner</button></div></div>
+        <div class="wf" id="wf"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE SERVICE -->
+<section id="v-live" hidden>
+  <div class="vh"><div><h1>Live service control</h1><p>Cook in two batches. ZeroPlate watches plates served in real time and decides whether the second batch is needed and how big it should be.</p></div></div>
+  <div class="side">
+    <div class="panel">
+      <h3>Simulation</h3>
+      <label for="lvMeal">Meal</label><select id="lvMeal"><option>Breakfast</option><option selected>Lunch</option><option>Dinner</option></select>
+      <label>What actually happens</label>
+      <div class="chips" id="scen"><button class="chip" data-s="normal" aria-pressed="true">As forecast</button><button class="chip" data-s="low" aria-pressed="false">Low turnout</button><button class="chip" data-s="rush" aria-pressed="false">Rush</button></div>
+      <p class="muted">The forecast doesn't know which scenario you picked. Watch it adapt.</p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lvPlay">Start service</button><button class="btn alt" id="lvReset">Reset</button></p>
+      <p class="muted" id="lvPlanTxt"></p>
+    </div>
+    <div class="stack-gap">
+      <div class="kpis" id="lvKpis" style="margin:0"></div>
+      <div class="panel"><h3 id="lvTitle">Plates served vs forecast</h3><p class="sub">Cumulative kg served. Shaded band is the forecast range; the step line is food cooked so far.</p>
+        <div class="fig"><svg id="lvChart" role="img" aria-label="Live service chart"></svg></div>
+        <div class="legend"><span><i style="background:var(--leaf)"></i>Served</span><span><i style="background:var(--sky);opacity:.35"></i>Forecast range</span><span><i style="background:var(--tur)"></i>Cooked</span></div>
+      </div>
+      <div id="lvDecision"></div>
+    </div>
+  </div>
+</section>
+
+<!-- DISPATCH -->
+<section id="v-dispatch" hidden>
+  <div class="vh"><div><h1>Surplus dispatch</h1><p>Leftovers are split across NGOs by capacity and distance, each with a pickup ETA and a food-safety countdown from the time the food was cooked.</p></div></div>
+  <div class="side">
+    <form class="panel" id="dForm">
+      <h3>Log surplus</h3>
+      <label for="dMeal">Meal</label><select id="dMeal"></select>
+      <label for="dDish">Dish</label><select id="dDish"></select>
+      <label for="dKg">Fresh leftover (kg)</label><input type="number" id="dKg" min="0" step="0.5" value="62">
+      <label for="dAgo">Cooked how long ago (minutes)</label><input type="number" id="dAgo" min="0" max="240" step="5" value="30">
+      <p class="muted" id="dRule"></p>
+      <button class="btn" type="submit">Dispatch</button>
+    </form>
+    <div class="stack-gap">
+      <div class="kpis" id="dKpis" style="margin:0"></div>
+      <div class="panel"><h3>Dispatch map</h3><p class="sub" id="dMapSub">Campus and partner NGOs</p><div class="fig"><svg id="dMap" role="img" aria-label="Dispatch map"></svg></div></div>
+      <div class="panel"><h3>Active pickups</h3><p class="sub">Statuses advance automatically in this demo, as NGO volunteers would update them from Telegram</p><div class="scroll"><table id="dTable"></table></div>
+        <p style="margin:12px 0 0"><button class="btn alt" id="dClear" type="button">Clear history</button></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODEL -->
+<section id="v-model" hidden>
+  <div class="vh"><div><h1>Model performance</h1><p>Trained on 1 July to 31 October, tested on 21 days in November the model never saw. This is the evidence behind every number on the platform.</p></div></div>
+  <div class="kpis" id="mKpis"></div>
+  <div class="panel"><h3>Daily food demand: actual vs forecast vs what the kitchen cooked</h3><p class="sub">Test period, all dishes combined (kg)</p>
+    <div class="fig"><svg id="btChart" role="img" aria-label="Backtest chart"></svg></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>Actual demand</span><span><i style="background:var(--leaf)"></i>ZeroPlate forecast</span><span><i style="background:var(--chili)"></i>Cooked today</span></div></div>
+  <div class="g2e" style="margin-top:18px">
+    <div class="panel"><h3>What drives demand</h3><p class="sub">Share of the model's decisions, excluding dish size itself</p><div id="fi"></div></div>
+    <div class="panel"><h3>Forecast uncertainty by dish type</h3><p class="sub">Typical error as a share of the forecast; used to size the safety margin</p><div id="sig"></div>
+      <h3 style="margin-top:18px">Production checklist</h3>
+      <table><tbody id="mlops"></tbody></table></div>
+  </div>
+</section>
+
+<!-- MENU -->
+<section id="v-menu" hidden>
+  <div class="vh"><div><h1>Menu optimiser</h1><p>Some dishes are always left on the plate. The optimiser builds a week's menu that students actually eat, while keeping variety and the fixed traditions.</p></div></div>
+  <div class="kpis" id="mnKpis"></div>
+  <div class="g2">
+    <div class="panel"><h3>Optimised 7-day menu</h3><p class="sub">Yellow border marks fixed traditions (Sunday chicken lunch, Wednesday biryani)</p>
+      <div class="scroll"><div class="menu7" id="menu7" style="min-width:640px"></div></div>
+      <label for="gap">Variety: don't repeat a dish within <span id="gapv"></span> days</label><input type="range" id="gap" min="1" max="4" step="1" value="2">
+      <p style="margin:6px 0 0"><button class="btn" id="applyMenu">Use this menu in the forecast</button> <span class="muted" id="applyMsg"></span></p>
+    </div>
+    <div class="panel"><h3>Popularity vs waste</h3><p class="sub">Each dot is a main dish. Bottom right is where you want to be.</p><div class="fig"><svg id="scat" role="img" aria-label="Dish popularity versus waste scatter"></svg></div></div>
+  </div>
+</section>
+
+<!-- ESG -->
+<section id="v-esg" hidden>
+  <div class="vh"><div><h1>ESG &amp; SDG 12.3 report</h1><p>SDG target 12.3 asks to halve food waste by 2030. This report turns kitchen data into numbers a sustainability office or accreditation review can use.</p></div>
+    <div><button class="btn" id="copyRep">Copy report</button> <span class="muted" id="repMsg"></span></div></div>
+  <div class="kpis" id="eKpis"></div>
+  <div class="g2">
+    <pre class="report" id="report"></pre>
+    <div class="panel"><h3>Progress towards SDG 12.3</h3><p class="sub">Target: 50% less food waste</p><div class="fig s"><svg id="sdg" role="img" aria-label="Progress towards halving food waste"></svg></div>
+      <h3 style="margin-top:16px">Assumptions to verify</h3><table><tbody id="assume"></tbody></table></div>
+  </div>
+</section>
+
+<p class="muted" style="margin-top:32px">Demo on a synthetic 144-day history of an 800-student hostel mess. NGO names and numbers are samples. Telegram alerts are simulated on this page; the Python version sends real ones.</p>
+</main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(n,d=0)=>Number(n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const VIEWS=[['command','Command centre'],['forecast','Forecast & optimise'],['live','Live service'],['dispatch','Surplus dispatch'],['model','Model performance'],['menu','Menu optimiser'],['esg','ESG report']];
+const MEALS=['Breakfast','Lunch','Dinner'];
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let D=null;
+const S={ex:0,ho:0,ev:0,rn:0,temp:'mild',cu:240,wfMeal:'Lunch',scen:'normal',gap:2};
+
+/* ---------- maths ---------- */
+const phi=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+function Phi(z){const t=1/(1+.2316419*Math.abs(z)),p=t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));const c=1-phi(z)*p;return z>=0?c:1-c}
+function invPhi(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];
+ const q=Math.min(Math.max(p,1e-6),1-1e-6);if(q<.02425){const r=Math.sqrt(-2*Math.log(q));return(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/((((d[0]*r+d[1])*r+d[2])*r+d[3])*r+1)}
+ if(q>1-.02425){const r=Math.sqrt(-2*Math.log(1-q));return-(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/((((d[0]*r+d[1])*r+d[2])*r+d[3])*r+1)}
+ const r=q-.5,s=r*r;return(((((a[0]*s+a[1])*s+a[2])*s+a[3])*s+a[4])*s+a[5])*r/(((((b[0]*s+b[1])*s+b[2])*s+b[3])*s+b[4])*s+1)}
+const expOver=(Q,mu,sd)=>{const z=(Q-mu)/sd;return sd*(z*Phi(z)+phi(z))};   // E[(Q-D)+]
+const expShort=(Q,mu,sd)=>{const z=(Q-mu)/sd;return sd*(phi(z)-z*(1-Phi(z)))}; // E[(D-Q)+]
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+const randn=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* ---------- forecasting core ---------- */
+function key(f){return `${f.wk}${f.ex}${f.ho}${f.ev}${f.rn}`}
+function dayFlags(dateStr){const d=new Date(dateStr+'T12:00');return{wk:(d.getDay()===0||d.getDay()===6)?1:0,ex:S.ex,ho:S.ho,ev:S.ev,rn:S.rn,temp:S.temp}}
+function menuNow(){const m={};for(const x of MEALS)m[x]=$('m-'+x).value;m.dessert=$('dessert').value;return m}
+function forecast(f,menu,cu){
+  const Co=D.cfg.inr,cr=cu/(cu+Co),z=invPhi(cr),rows=[],heads={};
+  for(const meal of MEALS){
+    const rot=menu[meal],g=D.grid[`${meal}|${rot}|${key(f)}|${f.temp}`];heads[meal]=g.h;
+    const items=D.cfg.staples[meal].map(([n,c])=>[n,c]).concat([[rot,D.cfg.rot[meal][rot]]]);
+    if(meal==='Dinner'&&menu.dessert&&menu.dessert!=='None')items.push([menu.dessert,'dessert']);
+    for(const [n,c] of items){
+      const mu=g.d[n],sd=Math.max(mu*D.sigma[c],.5),Q=mu+z*sd,U=D.usual[`${meal}|${c}`];
+      rows.push({meal,dish:n,cat:c,main:n===rot,mu,sd,lo:mu-1.2816*sd,hi:mu+1.2816*sd,Q,U,
+        wQ:expOver(Q,mu,sd),wU:expOver(U,mu,sd),sQ:1-Phi((Q-mu)/sd),sU:1-Phi((U-mu)/sd)});
+    }
+  }
+  return{rows,heads,cr,z};
+}
+function sum(a,f){return a.reduce((s,x)=>s+f(x),0)}
+
+/* ---------- navigation ---------- */
+const navHtml=VIEWS.map(([k,t])=>`<a href="#${k}" data-v="${k}">${t}</a>`).join('');
+$('rail').innerHTML=navHtml;$('tabs').innerHTML=navHtml;
+function route(){
+  const v=VIEWS.some(([k])=>k===location.hash.slice(1))?location.hash.slice(1):'command';
+  for(const [k] of VIEWS)$('v-'+k).hidden=k!==v;
+  document.querySelectorAll('[data-v]').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  requestAnimationFrame(()=>{drawAll()});
+}
+
+/* ---------- command centre ---------- */
+let planMenu=null; // menu per weekday from optimiser
+function weekForecast(){
+  const out=[],t=new Date();
+  for(let i=1;i<=7;i++){
+    const d=new Date(t);d.setDate(t.getDate()+i);const wd=d.getDay();
+    const f={wk:(wd===0||wd===6)?1:0,ex:0,ho:0,ev:0,rn:0,temp:'mild'};
+    const menu=planMenu?planMenu[wd]:defaultMenu(wd);
+    const fc=forecast(f,menu,S.cu);
+    out.push({d,heads:sum(MEALS,m=>fc.heads[m]),kg:sum(fc.rows,r=>r.Q),save:sum(fc.rows,r=>r.wU-r.wQ)});
+  }
+  return out;
+}
+function defaultMenu(wd){const r=MEALS.map(m=>Object.keys(D.cfg.rot[m]));return{Breakfast:r[0][wd%r[0].length],Lunch:wd===0?'Chicken Curry':r[1][wd%r[1].length],Dinner:wd===3?'Chicken Biryani':r[2][(wd+2)%r[2].length],dessert:(wd===0||wd===3)?'Gulab Jamun':'None'}}
+function renderCommand(){
+  const m=D.metrics,wk=weekForecast(),wkSave=sum(wk,x=>x.save);
+  const don=sum(disp,x=>x.kg);
+  $('cKpis').innerHTML=[
+    [fmt(m.waste_reduction_pct)+'%','less food wasted',`<em class="up">${fmt(m.usual_waste_kg-m.zeroplate_waste_kg)} kg saved in test</em>`],
+    [fmt(100*(1-m.zeroplate_ran_out/m.usual_ran_out))+'%','fewer dishes running out',`<em class="up">${m.usual_ran_out} → ${m.zeroplate_ran_out}</em>`],
+    [fmt(wkSave)+' kg','waste avoided next 7 days',`<em>≈ ₹${fmt(wkSave*D.cfg.inr)}</em>`],
+    [fmt(don,1)+' kg','sent to NGOs',`<em>${fmt(don/D.cfg.kgMeal)} meals</em>`]
+  ].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const mx=Math.max(...wk.map(x=>x.kg));
+  $('week').innerHTML=wk.map(x=>`<div><small>${x.d.toLocaleDateString('en-IN',{weekday:'short'})} ${x.d.getDate()}</small><b>${fmt(x.kg)}</b><small>kg · ${fmt(x.heads)} plates</small><div class="bar" style="width:${Math.round(100*x.kg/mx)}%"></div></div>`).join('');
+  $('testP').textContent=m.test_period.replace(' to ',' – ');
+  const tom=forecast({wk:wk[0].d.getDay()%6===0?1:0,ex:0,ho:0,ev:0,rn:0,temp:'mild'},planMenu?planMenu[wk[0].d.getDay()]:defaultMenu(wk[0].d.getDay()),S.cu);
+  const risky=tom.rows.filter(r=>r.sU>.3&&r.main),wasteful=tom.rows.filter(r=>r.wU>15).sort((a,b)=>b.wU-a.wU);
+  const feed=[];
+  if(risky.length)feed.push(['p-bad','Run-out risk',`${risky.map(r=>r.dish).join(', ')} tomorrow: ${fmt(100*risky[0].sU)}% chance of running out at today's quantity. Cook ${fmt(risky[0].Q-risky[0].U)} kg more.`]);
+  if(wasteful.length)feed.push(['p-warn','Overcooking',`${wasteful[0].dish} (${wasteful[0].meal.toLowerCase()}) tomorrow: today's quantity would waste about ${fmt(wasteful[0].wU)} kg. ZeroPlate plan: ${fmt(wasteful[0].Q)} kg.`]);
+  const worst=D.dishStats.slice().sort((a,b)=>b.waste-a.waste)[0];
+  feed.push(['p-info','Menu',`${worst.dish} at ${worst.meal.toLowerCase()} wastes ${fmt(worst.waste)} kg each time it's served. Open the menu optimiser.`]);
+  const act=disp.filter(x=>stage(x)<3);
+  if(act.length)feed.push(['p-good','Dispatch',`${act.length} pickup${act.length>1?'s':''} in progress, ${fmt(sum(act,x=>x.kg),1)} kg on the way to NGOs.`]);
+  feed.push(['p-info','Holidays',`Holidays waste ${fmt(D.bytype[4].kg/D.bytype[0].kg,1)}× more than a normal day. Flag them in the forecast a day ahead.`]);
+  $('feed').innerHTML=feed.map(([c,t,x])=>`<div><span class="pill ${c}">${t}</span><span>${x}</span></div>`).join('');
+}
+function drawCmp(){
+  const s=$('cmpChart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const vals=D.backtest.map(b=>({d:b.d,u:b.wu,z:b.wz}));
+  const mx=Math.max(...vals.map(v=>v.u)),pl=44,pb=26,pt=8,bw=(W-pl)/vals.length;
+  let g='';for(let v=0;v<=mx;v+=Math.ceil(mx/4/100)*100)g+=`<line x1="${pl}" x2="${W}" y1="${pt+(H-pt-pb)*(1-v/mx)}" y2="${pt+(H-pt-pb)*(1-v/mx)}" stroke="var(--line)"/><text x="${pl-6}" y="${pt+(H-pt-pb)*(1-v/mx)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  vals.forEach((v,i)=>{const x=pl+i*bw,h1=(H-pt-pb)*v.u/mx,h2=(H-pt-pb)*v.z/mx,w=Math.max(bw*.36,2);
+    g+=`<rect x="${x+bw*.12}" y="${H-pb-h1}" width="${w}" height="${h1}" rx="2" fill="var(--chili)"><title>${v.d}: ${fmt(v.u)} kg</title></rect><rect x="${x+bw*.12+w+1}" y="${H-pb-h2}" width="${w}" height="${h2}" rx="2" fill="var(--leaf)"><title>${v.d}: ${fmt(v.z)} kg</title></rect>`;
+    if(i%(W<520?7:3)===0)g+=`<text x="${x+bw/2}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${v.d}</text>`});
+  s.innerHTML=g;
+}
+
+/* ---------- forecast view ---------- */
+let FC=null;
+function renderForecast(){
+  const f=dayFlags($('date').value);FC=forecast(f,menuNow(),S.cu);
+  const r=FC.rows,wQ=sum(r,x=>x.wQ),wU=sum(r,x=>x.wU),hQ=r.filter(x=>x.sQ>.3).length,hU=r.filter(x=>x.sU>.3).length,shQ=sum(r,x=>expShort(x.Q,x.mu,x.sd)),shU=sum(r,x=>expShort(x.U,x.mu,x.sd));
+  $('cuv').textContent='₹'+S.cu;
+  $('crTxt').textContent=`Waste costs ₹${D.cfg.inr}/kg. Target: enough food ${fmt(100*FC.cr)}% of the time.`;
+  $('fKpis').innerHTML=[
+    [fmt(sum(r,x=>x.Q))+' kg','to cook tomorrow',`<em>today: ${fmt(sum(r,x=>x.U))} kg</em>`],
+    [fmt(wQ)+' kg','expected waste',`<em class="up">−${fmt(100*(1-wQ/wU))}% vs ${fmt(wU)} kg</em>`],
+    [String(hQ),'dishes likely to run out',`<em class="${hQ<=hU?'up':'down'}">today: ${hU} · shortfall ${fmt(shQ)} vs ${fmt(shU)} kg</em>`],
+    ['₹'+fmt((wU-wQ)*D.cfg.inr),'saved tomorrow',`<em>${fmt((wU-wQ)/D.cfg.kgMeal)} plates not binned</em>`]
+  ].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const mx=Math.max(...r.map(x=>Math.max(x.hi,x.U)))*1.05;
+  $('planTable').innerHTML=`<thead><tr><th>Dish</th><th style="min-width:160px">Forecast range</th><th class="num">Cook</th><th class="num">Today</th><th class="num">Waste risk</th><th class="num">Run-out</th></tr></thead><tbody>`+
+   r.map(x=>`<tr><td>${x.dish}<br><span class="muted">${x.meal}${x.main?' · main':''}</span></td>
+    <td><svg width="100%" height="26" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><rect x="${100*x.lo/mx}" y="8" width="${100*(x.hi-x.lo)/mx}" height="10" rx="3" fill="var(--sky)" opacity=".3"/><rect x="${100*x.U/mx-.6}" y="2" width="1.2" height="22" fill="var(--grey)"/><rect x="${100*x.Q/mx-.8}" y="2" width="1.6" height="22" fill="var(--leaf)"/></svg><span class="muted">${fmt(x.lo)}–${fmt(x.hi)} kg</span></td>
+    <td class="num"><b>${fmt(x.Q,1)}</b></td><td class="num">${fmt(x.U,1)}</td>
+    <td class="num">${fmt(x.wQ,1)} kg<br><span class="muted">was ${fmt(x.wU,1)}</span></td>
+    <td class="num"><span class="pill ${x.sQ<.15?'p-good':x.sQ<.3?'p-warn':'p-bad'}">${fmt(100*x.sQ)}%</span><br><span class="muted">was ${fmt(100*x.sU)}%</span></td></tr>`).join('')+'</tbody>';
+  renderWaterfall();
+}
+function renderWaterfall(){
+  const meal=S.wfMeal,rot=$('m-'+meal).value,f=dayFlags($('date').value);
+  const h=(k,t)=>D.grid[`${meal}|${rot}|${k}|${t}`].h;
+  const steps=[];let cur={wk:0,ex:0,ho:0,ev:0,rn:0},t='mild',v=h(key(cur),t);const base=v;
+  const add=(lab,fn)=>{fn();const nv=h(key(cur),t);steps.push([lab,nv-v,nv]);v=nv};
+  if(f.wk)add('Weekend',()=>cur.wk=1);if(f.ex)add('Exam week',()=>cur.ex=1);if(f.ho)add('Holiday',()=>cur.ho=1);
+  if(f.ev)add('Fest / event',()=>cur.ev=1);if(f.rn)add('Rain',()=>cur.rn=1);if(f.temp!=='mild')add(f.temp==='hot'?'Hot weather':'Cool weather',()=>t=f.temp);
+  const all=[base,...steps.map(s=>s[2])],mx=Math.max(...all)*1.08,pc=x=>100*x/mx;
+  let run=base,html=`<div class="r"><span>Normal weekday</span><div class="track"><div class="seg" style="left:0;width:${pc(base)}%;background:var(--grey)"></div></div><span class="num">${fmt(base)}</span></div>`;
+  for(const [lab,dv,nv] of steps){const a=Math.min(run,nv),w=Math.abs(dv);
+    html+=`<div class="r"><span>${lab}</span><div class="track"><div class="seg" style="left:${pc(a)}%;width:${Math.max(pc(w),.6)}%;background:${dv>=0?'var(--leaf)':'var(--chili)'}"></div></div><span class="num ${dv>=0?'up':'down'}">${dv>=0?'+':'−'}${fmt(Math.abs(dv))}</span></div>`;run=nv}
+  html+=`<div class="r" style="font-weight:700"><span>Forecast · ${meal}</span><div class="track"><div class="seg" style="left:0;width:${pc(v)}%;background:var(--ink)"></div></div><span class="num">${fmt(v)}</span></div>`;
+  if(!steps.length)html+=`<p class="muted" style="margin:6px 0 0">Turn on a condition (exam, holiday, rain…) to see how it moves the forecast.</p>`;
+  $('wf').innerHTML=html;
+}
+function bindForecast(){
+  const t=new Date();t.setDate(t.getDate()+1);$('date').value=t.toISOString().slice(0,10);
+  const dm=defaultMenu(t.getDay());
+  for(const m of MEALS)$('m-'+m).innerHTML=Object.keys(D.cfg.rot[m]).map(x=>`<option${x===dm[m]?' selected':''}>${x}</option>`).join('');
+  $('dessert').innerHTML=['None'].concat(D.cfg.desserts).map(x=>`<option${x===dm.dessert?' selected':''}>${x}</option>`).join('');
+  $('cu').value=S.cu;
+  document.querySelectorAll('#flags .chip').forEach(b=>b.addEventListener('click',()=>{S[b.dataset.f]^=1;b.setAttribute('aria-pressed',!!S[b.dataset.f]);renderForecast()}));
+  document.querySelectorAll('#temps .chip').forEach(b=>b.addEventListener('click',()=>{S.temp=b.dataset.t;document.querySelectorAll('#temps .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderForecast()}));
+  document.querySelectorAll('#wfMeal .chip').forEach(b=>b.addEventListener('click',()=>{S.wfMeal=b.dataset.m;document.querySelectorAll('#wfMeal .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderWaterfall()}));
+  ['date','m-Breakfast','m-Lunch','m-Dinner','dessert'].forEach(id=>$(id).addEventListener('change',()=>{renderForecast();lvReset()}));
+  $('cu').addEventListener('input',()=>{S.cu=+$('cu').value;renderForecast();renderCommand()});
+  $('copyPlan').addEventListener('click',async()=>{
+    const txt='Meal,Dish,Forecast kg,Low kg,High kg,Cook kg,Today kg,Run-out risk %\n'+FC.rows.map(x=>[x.meal,x.dish,x.mu.toFixed(1),x.lo.toFixed(1),x.hi.toFixed(1),x.Q.toFixed(1),x.U.toFixed(1),(100*x.sQ).toFixed(0)].join(',')).join('\n');
+    try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied. Paste into Excel or Sheets.'}catch(e){$('copyMsg').textContent='The browser blocked copying.'}});
+}
+
+/* ---------- live service ---------- */
+const CURVE=[.05,.1,.15,.19,.18,.14,.11,.08],START={Breakfast:[7,30],Lunch:[12,0],Dinner:[19,30]};
+let LV=null,lvTimer=null;
+function lvReset(){
+  clearInterval(lvTimer);lvTimer=null;
+  const meal=$('lvMeal').value,fc=FC||forecast(dayFlags($('date').value),menuNow(),S.cu);
+  const rows=fc.rows.filter(r=>r.meal===meal),mu=sum(rows,r=>r.mu),sd=Math.sqrt(sum(rows,r=>r.sd*r.sd)),Q=sum(rows,r=>r.Q),U=sum(rows,r=>r.U);
+  seed=11;const fac=S.scen==='low'?.76:S.scen==='rush'?1.2:1.02;
+  const actual=mu*fac,served=CURVE.map(w=>w*actual*(1+.08*randn()));
+  LV={meal,mu,sd,Q,U,actual,served,slot:0,b1:Q*.65,b2:null,est:null,log:[]};
+  $('lvPlay').textContent='Start service';$('lvPlay').disabled=false;
+  $('lvTitle').textContent=`${meal}: plates served vs forecast`;
+  $('lvPlanTxt').innerHTML=`Forecast for ${meal.toLowerCase()}: ${fmt(mu)} kg (range ${fmt(mu-1.28*sd)}–${fmt(mu+1.28*sd)}). Batch 1 cooks 65% of the plan: <b>${fmt(LV.b1)} kg</b>.`;
+  renderLive();
+}
+function lvStep(){
+  if(!LV||LV.slot>=CURVE.length){clearInterval(lvTimer);lvTimer=null;return}
+  LV.slot++;
+  const done=sum(LV.served.slice(0,LV.slot),x=>x),share=sum(CURVE.slice(0,LV.slot),x=>x);
+  if(LV.slot===3){
+    const obs=done/share,est=.75*obs+.25*LV.mu;LV.est=est;
+    const need=est*(1+invPhi(.8)*LV.sd/LV.mu*.6)-LV.b1;LV.b2=Math.max(0,need);
+    LV.log.push(LV.b2<2?`Skip batch 2. Demand is tracking ${fmt(100*(1-est/LV.mu))}% below forecast: ${fmt(LV.Q-LV.b1)} kg not cooked.`:`Cook batch 2: ${fmt(LV.b2)} kg. Updated demand estimate ${fmt(est)} kg (${est>=LV.mu?'+':''}${fmt(100*(est/LV.mu-1))}% vs forecast).`);
+  }
+  if(LV.slot===CURVE.length){clearInterval(lvTimer);lvTimer=null;$('lvPlay').textContent='Service over';$('lvPlay').disabled=true}
+  renderLive();
+}
+function renderLive(){
+  if(!LV)return;
+  const done=sum(LV.served.slice(0,LV.slot),x=>x),cooked=LV.b1+(LV.b2||0),end=LV.slot===CURVE.length;
+  const servedAll=Math.min(sum(LV.served,x=>x),cooked),left=end?Math.max(cooked-sum(LV.served,x=>x),0):null,short=end?Math.max(sum(LV.served,x=>x)-cooked,0):null;
+  const [h,m]=START[LV.meal],tm=new Date(2026,0,1,h,m+15*LV.slot);
+  $('lvKpis').innerHTML=[
+    [tm.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),`slot ${LV.slot} of ${CURVE.length}`],
+    [fmt(Math.min(done,cooked))+' kg','served so far'],
+    [fmt(cooked)+' kg','cooked so far'],
+    end?[fmt(left)+' kg','left over'+(short>1?`, ${fmt(short)} kg short`:'')]:[LV.est?fmt(LV.est)+' kg':'—','live demand estimate']
+  ].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  let html='';
+  if(LV.log.length)html+=`<div class="decision"><b class="big">Decision at ${new Date(2026,0,1,h,m+45).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</b>${LV.log[0]}</div>`;
+  if(end){const tot=sum(LV.served,x=>x),wUs=Math.max(LV.U-tot,0),wPlan=Math.max(LV.Q-tot,0);
+    html+=`<div class="panel" style="margin-top:12px"><h3>Result</h3><table><thead><tr><th>Approach</th><th class="num">Cooked</th><th class="num">Wasted</th><th class="num">Short</th></tr></thead><tbody>
+    <tr><td>Usual quantity, all at once</td><td class="num">${fmt(LV.U)} kg</td><td class="num">${fmt(wUs)} kg</td><td class="num">${fmt(Math.max(tot-LV.U,0))} kg</td></tr>
+    <tr><td>ZeroPlate forecast, all at once</td><td class="num">${fmt(LV.Q)} kg</td><td class="num">${fmt(wPlan)} kg</td><td class="num">${fmt(Math.max(tot-LV.Q,0))} kg</td></tr>
+    <tr style="font-weight:700"><td>ZeroPlate + live control</td><td class="num">${fmt(cooked)} kg</td><td class="num">${fmt(left)} kg</td><td class="num">${fmt(short)} kg</td></tr></tbody></table></div>`}
+  $('lvDecision').innerHTML=html;drawLive();
+}
+function drawLive(){
+  const s=$('lvChart'),W=s.clientWidth,H=s.clientHeight;if(!W||!LV)return;
+  const n=CURVE.length,cum=a=>a.reduce((o,x,i)=>(o.push((o[i-1]||0)+x),o),[]);
+  const fc=cum(CURVE.map(w=>w*LV.mu)),sv=cum(LV.served),band=1.28*LV.sd;
+  const mx=Math.max(LV.U,LV.Q,LV.mu+band,sv[n-1],LV.b1+(LV.b2||0))*1.08;
+  const pl=46,pr=14,pt=12,pb=30,x=i=>pl+i*(W-pl-pr)/n,y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let g='';const st=Math.ceil(mx/5/20)*20;for(let v=0;v<=mx;v+=st)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  const [h,m]=START[LV.meal];for(let i=0;i<=n;i+=2)g+=`<text x="${x(i)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${new Date(2026,0,1,h,m+15*i).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}</text>`;
+  const up=[0,...fc.map((v,i)=>v+band*(i+1)/n)],lo=[0,...fc.map((v,i)=>Math.max(v-band*(i+1)/n,0))];
+  g+=`<path d="M${up.map((v,i)=>`${x(i)},${y(v)}`).join('L')}L${lo.map((v,i)=>`${x(n-i)},${y(lo[n-i])}`).join('L')}Z" fill="var(--sky)" opacity=".18"/>`;
+  g+=`<path d="M${[0,...fc].map((v,i)=>`${x(i)},${y(v)}`).join('L')}" fill="none" stroke="var(--sky)" stroke-dasharray="5 4" stroke-width="2"/>`;
+  const ck=i=>LV.b2!==null&&i>=3?LV.b1+LV.b2:LV.b1;
+  let cp=`M${x(0)},${y(LV.b1)}`;for(let i=1;i<=n;i++){if(i===3&&LV.b2!==null)cp+=`L${x(3)},${y(LV.b1)}L${x(3)},${y(ck(3))}`;cp+=`L${x(i)},${y(i<3?LV.b1:ck(i))}`}
+  g+=`<path d="${cp}" fill="none" stroke="var(--tur)" stroke-width="3"/>`;
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(LV.U)}" y2="${y(LV.U)}" stroke="var(--chili)" stroke-dasharray="2 4"/><text x="${W-pr}" y="${y(LV.U)-6}" text-anchor="end" font-size="12" fill="var(--chili)">usual quantity ${fmt(LV.U)} kg</text>`;
+  if(LV.slot)g+=`<path d="M${[0,...sv.slice(0,LV.slot)].map((v,i)=>`${x(i)},${y(Math.min(v,ck(i)))}`).join('L')}" fill="none" stroke="var(--leaf)" stroke-width="4" stroke-linejoin="round"/><circle cx="${x(LV.slot)}" cy="${y(Math.min(sv[LV.slot-1],ck(LV.slot)))}" r="6" fill="var(--leaf)"/>`;
+  g+=`<line x1="${x(3)}" x2="${x(3)}" y1="${pt}" y2="${H-pb}" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${x(3)+6}" y="${pt+12}" font-size="12" fill="var(--mute)">checkpoint</text>`;
+  s.innerHTML=g;
+}
+function bindLive(){
+  document.querySelectorAll('#scen .chip').forEach(b=>b.addEventListener('click',()=>{S.scen=b.dataset.s;document.querySelectorAll('#scen .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));lvReset()}));
+  $('lvMeal').addEventListener('change',lvReset);$('lvReset').addEventListener('click',lvReset);
+  $('lvPlay').addEventListener('click',()=>{if(lvTimer){clearInterval(lvTimer);lvTimer=null;$('lvPlay').textContent='Resume';return}
+    if(LV.slot>=CURVE.length)return;lvStep();lvTimer=setInterval(lvStep,1100);$('lvPlay').textContent='Pause'});
+}
+
+/* ---------- dispatch ---------- */
+let disp=store.get('zp_disp',[]);
+const SAFE_MIN=120,STAGES=['Alerted','Accepted','En route','Delivered'];
+function stage(x){const el=(Date.now()-x.t)/1000;return el>24?3:el>14?2:el>5?1:0}
+function allocate(kg){
+  const out=[];let rem=kg;
+  for(const n of D.ngos.slice().sort((a,b)=>a.distance_km-b.distance_km)){if(rem<=.05)break;const take=Math.min(n.capacity_kg,rem);out.push({...n,take,eta:Math.round(8+n.distance_km/18*60)});rem-=take}
+  return{out,rem};
+}
+function dishList(meal){return D.cfg.staples[meal].map(x=>x[0]).concat(Object.keys(D.cfg.rot[meal]),meal==='Dinner'?D.cfg.desserts:[])}
+function renderDispatch(){
+  const act=disp.filter(x=>stage(x)<3),deliv=disp.filter(x=>stage(x)===3);
+  $('dKpis').innerHTML=[[fmt(sum(disp,x=>x.kg),1)+' kg','redistributed'],[fmt(sum(disp,x=>x.kg)/D.cfg.kgMeal),'meals'],[String(act.length),'pickups in progress'],[String(deliv.length),'delivered']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('dTable').innerHTML=disp.length?`<thead><tr><th>NGO</th><th>Food</th><th class="num">kg</th><th class="num">ETA</th><th class="num">Safe for</th><th>Status</th></tr></thead><tbody>`+disp.slice().reverse().map(x=>{
+    const st=stage(x),left=Math.round(SAFE_MIN-x.ago-(Date.now()-x.t)/60000);
+    return `<tr><td>${x.ngo}</td><td>${x.dish}<br><span class="muted">${x.meal}</span></td><td class="num">${fmt(x.kg,1)}</td><td class="num">${x.eta} min</td>
+     <td class="num"><span class="timer ${left-x.eta<15?'down':''}">${st===3?'—':Math.floor(left/60)+'h '+String(left%60).padStart(2,'0')+'m'}</span></td>
+     <td><div class="pipe">${STAGES.map((s,i)=>`<span class="${i<=st?'on':''}">${s}</span>`).join('')}</div></td></tr>`}).join('')+'</tbody>':`<tbody><tr><td class="muted">No dispatches yet. Log a surplus on the left.</td></tr></tbody>`;
+}
+let lastAlloc=null;
+function drawMap(){
+  const s=$('dMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const pts=D.ngos.concat([{lat:D.campus[0],lon:D.campus[1]}]),la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon),pad=50;
+  const x=v=>pad+(v-Math.min(...lo))/(Math.max(...lo)-Math.min(...lo))*(W-2*pad),y=v=>H-pad-(v-Math.min(...la))/(Math.max(...la)-Math.min(...la))*(H-2*pad);
+  const cx=x(D.campus[1]),cy=y(D.campus[0]),sel=lastAlloc?lastAlloc.out.map(o=>o.name):[];
+  let g=`<rect width="${W}" height="${H}" rx="14" fill="var(--bg)" stroke="var(--line)"/>`;
+  for(let r=1;r<=3;r++)g+=`<circle cx="${cx}" cy="${cy}" r="${r*Math.min(W,H)/7}" fill="none" stroke="var(--line)" stroke-dasharray="3 5"/>`;
+  for(const n of D.ngos){const on=sel.includes(n.name),nx=x(n.lon),ny=y(n.lat),left=nx>W*.62,a=lastAlloc&&lastAlloc.out.find(o=>o.name===n.name);
+    g+=`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${on?'var(--tur)':'var(--line)'}" stroke-width="${on?4:1.5}"/><circle cx="${nx}" cy="${ny}" r="${on?10:7}" fill="${on?'var(--tur)':'var(--grey)'}"/>
+    <text x="${nx+(left?-14:14)}" y="${ny-2}" text-anchor="${left?'end':'start'}" font-size="13" font-weight="${on?700:500}" fill="var(--ink)">${W<480?n.name.split(' ')[0]:n.name}</text>
+    <text x="${nx+(left?-14:14)}" y="${ny+14}" text-anchor="${left?'end':'start'}" font-size="12" fill="var(--mute)">${a?fmt(a.take,1)+' kg · '+a.eta+' min':fmt(n.distance_km,1)+' km · '+n.capacity_kg+' kg cap'}</text>`}
+  g+=`<circle cx="${cx}" cy="${cy}" r="14" fill="var(--leaf)"/><text x="${cx}" y="${cy+34}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Campus mess</text>`;
+  s.innerHTML=g;
+}
+function bindDispatch(){
+  $('dMeal').innerHTML=MEALS.map(m=>`<option${m==='Lunch'?' selected':''}>${m}</option>`).join('');
+  const setD=()=>{$('dDish').innerHTML=dishList($('dMeal').value).map(d=>`<option>${d}</option>`).join('')};setD();$('dMeal').addEventListener('change',setD);
+  $('dRule').textContent=`Cooked food stays safe for ${SAFE_MIN} minutes at room temperature. Below ${D.cfg.thresh} kg it goes to compost.`;
+  $('dForm').addEventListener('submit',e=>{e.preventDefault();
+    const kg=+$('dKg').value||0,ago=+$('dAgo').value||0,meal=$('dMeal').value,dish=$('dDish').value;
+    if(kg<D.cfg.thresh){$('dMapSub').textContent=`${fmt(kg,1)} kg is below the ${D.cfg.thresh} kg threshold: sent to campus compost.`;lastAlloc=null;drawMap();return}
+    if(ago>=SAFE_MIN){$('dMapSub').textContent='Cooked more than 2 hours ago: not safe to redistribute. Compost it.';lastAlloc=null;drawMap();return}
+    const a=allocate(kg);lastAlloc=a;const now=Date.now();
+    a.out.forEach((o,i)=>disp.push({t:now-i*1500,ngo:o.name,meal,dish,kg:o.take,eta:o.eta,ago}));
+    store.set('zp_disp',disp);
+    $('dMapSub').textContent=`${fmt(kg,1)} kg split across ${a.out.length} NGO${a.out.length>1?'s':''}`+(a.rem>.05?`; ${fmt(a.rem,1)} kg over total capacity goes to compost.`:'.')+' Alerts sent (simulated).';
+    drawMap();renderDispatch();renderCommand();renderEsg()});
+  $('dClear').addEventListener('click',()=>{disp=[];store.set('zp_disp',disp);lastAlloc=null;drawMap();renderDispatch();renderCommand();renderEsg()});
+  setInterval(()=>{if(!$('v-dispatch').hidden)renderDispatch()},1000);
+}
+
+/* ---------- model ---------- */
+function renderModel(){
+  const m=D.metrics;
+  $('mKpis').innerHTML=[[fmt(100-D.mape,1)+'%','daily forecast accuracy',`<em>MAPE ${fmt(D.mape,1)}%</em>`],[fmt(m.dish_mae_kg,1)+' kg','avg error per dish',`<em class="up">today's method: ${fmt(m.usual_method_mae_kg,1)} kg</em>`],
+   ['±'+fmt(m.headcount_mae)+'','students, turnout error',`<em>per meal, of ${D.cfg.strength}</em>`],[String(m.dishes_served),'dishes in the test',`<em>${m.test_days} days unseen</em>`]].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const fi=D.fi.filter(x=>!['Dish type','Dish','Main dish','Meal'].includes(x.f)),t=sum(fi,x=>x.v),mf=fi[0].v/t;
+  $('fi').innerHTML=fi.map(x=>`<div class="hbar"><span>${x.f}</span><div class="t" style="width:${100*x.v/t/mf}%;background:var(--leaf)"></div><span class="v">${fmt(100*x.v/t)}%</span></div>`).join('');
+  const nm={breakfast_main:'Breakfast mains',curry:'Curries',dal:'Dal',dessert:'Desserts',rice:'Rice',roti:'Roti'},sg=Object.entries(D.sigma).sort((a,b)=>b[1]-a[1]);
+  $('sig').innerHTML=sg.map(([k,v])=>`<div class="hbar"><span>${nm[k]}</span><div class="t" style="width:${100*v/sg[0][1]}%;background:var(--sky)"></div><span class="v">±${fmt(100*v)}%</span></div>`).join('');
+  $('mlops').innerHTML=[['Time-based train/test split, no leakage','p-good','Done'],['Run-out rows corrected for hidden demand','p-good','Done'],['Error ranges from backtest residuals','p-good','Done'],['Nightly retrain on new kitchen logs','p-warn','Roadmap'],['Drift alert when weekly error exceeds 15%','p-warn','Roadmap']].map(([a,c,b])=>`<tr><td>${a}</td><td class="num"><span class="pill ${c}">${b}</span></td></tr>`).join('');
+}
+function drawBt(){
+  const s=$('btChart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const d=D.backtest,mx=Math.max(...d.map(p=>Math.max(p.a,p.u)))*1.08,pl=50,pr=12,pt=12,pb=30;
+  const x=i=>pl+i*(W-pl-pr)/(d.length-1),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let g='';for(let v=0;v<=mx;v+=250)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`;
+  d.forEach((p,i)=>{if(p.tag==='Holiday')g+=`<rect x="${x(i)-(W-pl-pr)/(d.length-1)/2}" y="${pt}" width="${(W-pl-pr)/(d.length-1)}" height="${H-pt-pb}" fill="var(--tur)" opacity=".16"/>`;if(i%(W<520?5:2)===0)g+=`<text x="${x(i)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${p.d}</text>`});
+  const line=(k,c,w,dash)=>`<path d="${d.map((p,i)=>`${i?'L':'M'}${x(i)},${y(p[k])}`).join('')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} stroke-linejoin="round"/>`;
+  g+=line('u','var(--chili)',2.5,'6 4')+line('a','var(--ink)',2.5)+line('p','var(--leaf)',3.5);
+  const hi=d.findIndex(p=>p.tag==='Holiday');if(hi>=0)g+=`<text x="${x(hi)+4}" y="${pt+14}" font-size="12" fill="var(--mute)">Diwali break</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------- menu optimiser ---------- */
+function optimiseMenu(gap){
+  const days=[1,2,3,4,5,6,0],res={},used={};
+  for(const meal of MEALS){
+    const ds=D.dishStats.filter(x=>x.meal===meal),mw=Math.max(...ds.map(x=>x.waste));
+    const score=x=>x.pop-.6*x.waste/mw;used[meal]={};let hist=[];
+    for(const wd of days){
+      let pick=null;
+      if(meal==='Lunch'&&wd===0)pick='Chicken Curry';else if(meal==='Dinner'&&wd===3)pick='Chicken Biryani';
+      else{const lunchToday=meal==='Dinner'?res[wd].Lunch:null;const c=ds.filter(x=>x.dish!==lunchToday&&!hist.slice(-gap).includes(x.dish)&&(used[meal][x.dish]||0)<2&&!(x.dish==='Chicken Curry'||x.dish==='Chicken Biryani')).sort((a,b)=>score(b)-score(a));pick=(c[0]||ds[0]).dish}
+      hist.push(pick);used[meal][pick]=(used[meal][pick]||0)+1;(res[wd]=res[wd]||{})[meal]=pick;
+    }
+  }
+  for(const wd of days)res[wd].dessert=(wd===0||wd===3)?'Gulab Jamun':'None';
+  return res;
+}
+let OPT=null;
+function renderMenu(){
+  OPT=optimiseMenu(S.gap);$('gapv').textContent=S.gap;
+  const days=[1,2,3,4,5,6,0],names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],w=(m,d)=>(D.dishStats.find(x=>x.meal===m&&x.dish===d)||{waste:0}).waste;
+  let html='<div class="h"></div>'+days.map(d=>`<div class="h">${names[d]}</div>`).join('');
+  for(const m of MEALS)html+=`<div class="h">${m}</div>`+days.map(d=>{const fx=(m==='Lunch'&&d===0)||(m==='Dinner'&&d===3);return `<div class="${fx?'fixed':''}">${OPT[d][m]}</div>`}).join('');
+  $('menu7').innerHTML=html;
+  const optW=sum(days,d=>sum(MEALS,m=>w(m,OPT[d][m]))),curW=sum(days,d=>sum(MEALS,m=>w(m,defaultMenu(d)[m])));
+  const optP=sum(days,d=>sum(MEALS,m=>D.popularity[`${m}|${OPT[d][m]}`]||1))/21,curP=sum(days,d=>sum(MEALS,m=>D.popularity[`${m}|${defaultMenu(d)[m]}`]||1))/21;
+  const uniq=new Set(days.flatMap(d=>MEALS.map(m=>m+OPT[d][m]))).size;
+  $('mnKpis').innerHTML=[[fmt(100*(1-optW/curW))+'%','less waste from menu alone',`<em class="up">${fmt(curW-optW)} kg a week at usual quantities</em>`],[fmt(100*(optP/curP-1))+'%','more food eaten per student',`<em>avg popularity ${fmt(optP,2)} vs ${fmt(curP,2)}</em>`],[String(uniq),'different main dishes a week',`<em>no repeat within ${S.gap} days</em>`],['2','fixed traditions kept',`<em>Sunday chicken, Wednesday biryani</em>`]].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+}
+function drawScat(){
+  const s=$('scat'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const d=D.dishStats,px=d.map(x=>x.pop),wy=d.map(x=>x.waste),pl=44,pr=16,pt=14,pb=36;
+  const x0=Math.min(...px)-.05,x1=Math.max(...px)+.05,y1=Math.max(...wy)*1.1;
+  const x=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),y=v=>pt+(H-pt-pb)*(1-v/y1);
+  let g='';for(let v=0;v<=y1;v+=20)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  g+=`<text x="${(W+pl)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--mute)">popularity (eaten per student vs average) →</text><text x="12" y="${pt+4}" font-size="12" fill="var(--mute)" transform="rotate(-90 12 ${pt+4})" text-anchor="end">kg wasted per serving</text>`;
+  const col={Breakfast:'var(--tur)',Lunch:'var(--leaf)',Dinner:'var(--sky)'},placed=[];
+  d.slice().sort((a,b)=>b.waste-a.waste).forEach(p=>{const cx=x(p.pop),cy=y(p.waste);g+=`<circle cx="${cx}" cy="${cy}" r="7" fill="${col[p.meal]}" stroke="var(--bg)" stroke-width="2"><title>${p.dish} (${p.meal}): ${p.waste} kg</title></circle>`;
+    const lx=cx>W*.65?cx-10:cx+10,anc=cx>W*.65?'end':'start';if(!placed.some(q=>Math.abs(q[0]-cx)<90&&Math.abs(q[1]-cy)<15)&&(p.waste>40||p.pop>1.25)){g+=`<text x="${lx}" y="${cy+4}" font-size="12" text-anchor="${anc}" fill="var(--ink)">${p.dish}</text>`;placed.push([cx,cy])}});
+  s.innerHTML=g;
+}
+function bindMenu(){
+  $('gap').addEventListener('input',()=>{S.gap=+$('gap').value;renderMenu()});
+  $('applyMenu').addEventListener('click',()=>{planMenu=OPT;const d=new Date($('date').value+'T12:00').getDay(),mm=OPT[d];
+    for(const m of MEALS)$('m-'+m).value=mm[m];$('dessert').value=mm.dessert;renderForecast();renderCommand();lvReset();$('applyMsg').textContent='Applied to the forecast and the 7-day view.'});
+}
+
+/* ---------- ESG ---------- */
+function renderEsg(){
+  const m=D.metrics,yr=m.kg_saved_per_day*300,don=sum(disp,x=>x.kg),s=D.summary,base=100*s.wasted/s.cooked,after=base*(1-m.waste_reduction_pct/100);
+  $('eKpis').innerHTML=[[fmt(yr/1000,1)+' t','food saved a year'],[fmt(yr*D.cfg.co2/1000,1)+' t','CO₂e avoided a year'],['₹'+fmt(yr*D.cfg.inr/1e5,1)+' lakh','saved a year'],[fmt(yr/D.cfg.kgMeal/1000,0)+'k','meals not wasted a year']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('report').textContent=`ZeroPlate food waste report
+Site: 800-student hostel mess (demo data)
+Period analysed: Jul–Nov 2026, ${s.days} days
+
+BASELINE
+Food cooked: ${fmt(s.cooked/1000,1)} tonnes
+Food wasted: ${fmt(s.wasted/1000,1)} tonnes (${fmt(base,1)}% of food cooked)
+Dishes that ran out: ${s.ranout}
+
+WITH ZEROPLATE (held-out test, ${m.test_period})
+Waste reduced by ${fmt(m.waste_reduction_pct)}%: ${fmt(m.usual_waste_kg)} kg → ${fmt(m.zeroplate_waste_kg)} kg
+Run-outs reduced from ${m.usual_ran_out} to ${m.zeroplate_ran_out}
+Waste share of food cooked: ${fmt(base,1)}% → about ${fmt(after,1)}%
+
+ANNUAL PROJECTION (300 mess days)
+Food saved: ${fmt(yr/1000,1)} tonnes, about ${fmt(yr/D.cfg.kgMeal)} meals
+Cost saved: ₹${fmt(yr*D.cfg.inr)}
+Emissions avoided: ${fmt(yr*D.cfg.co2/1000,1)} tonnes CO₂e
+
+REDISTRIBUTION (this session)
+${fmt(don,1)} kg sent to partner NGOs, about ${fmt(don/D.cfg.kgMeal)} meals
+
+SDG 12.3 STATUS
+Target: halve food waste by 2030. Measured reduction: ${fmt(m.waste_reduction_pct)}%. ${m.waste_reduction_pct>=50?'On track to exceed the target.':'Progressing towards target.'}
+
+Method: Random Forest demand forecast with newsvendor-optimised cooking quantities; time-based train/test split. Conversions are stated assumptions (see dashboard).`;
+  $('assume').innerHTML=[['Food per meal',D.cfg.kgMeal+' kg'],['Cost per kg cooked','₹'+D.cfg.inr],['Emissions per kg wasted',D.cfg.co2+' kg CO₂e'],['Mess days per year','300']].map(([a,b])=>`<tr><td>${a}</td><td class="num">${b}</td></tr>`).join('');
+}
+function drawSdg(){
+  const s=$('sdg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const r=D.metrics.waste_reduction_pct,pl=10,pr=10,bh=34,y=H/2-bh/2,x=v=>pl+(W-pl-pr)*v/100;
+  s.innerHTML=`<rect x="${pl}" y="${y}" width="${W-pl-pr}" height="${bh}" rx="10" fill="var(--line)"/><rect x="${pl}" y="${y}" width="${x(r)-pl}" height="${bh}" rx="10" fill="var(--leaf)"/>
+   <line x1="${x(50)}" x2="${x(50)}" y1="${y-18}" y2="${y+bh+8}" stroke="var(--ink)" stroke-width="2"/><text x="${x(50)}" y="${y-24}" font-size="13" text-anchor="middle" fill="var(--ink)" font-weight="700">SDG target 50%</text>
+   <text x="${x(r)-10}" y="${y+bh/2+5}" font-size="15" text-anchor="end" fill="#fff" font-weight="800">${fmt(r)}% achieved</text>
+   <text x="${pl}" y="${y+bh+26}" font-size="12" fill="var(--mute)">0%</text><text x="${W-pr}" y="${y+bh+26}" font-size="12" fill="var(--mute)" text-anchor="end">100% less waste</text>`;
+}
+
+/* ---------- boot ---------- */
+function drawAll(){drawCmp();drawLive();drawMap();drawBt();drawScat();drawSdg()}
+const ro=new ResizeObserver(()=>drawAll());
+fetch('data.json').then(r=>r.json()).then(j=>{
+  D=j;
+  bindForecast();renderForecast();bindLive();lvReset();bindDispatch();renderDispatch();
+  renderModel();bindMenu();renderMenu();renderEsg();renderCommand();
+  $('copyRep').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('report').textContent);$('repMsg').textContent='Copied.'}catch(e){$('repMsg').textContent='The browser blocked copying.'}});
+  ['cmpChart','lvChart','dMap','btChart','scat','sdg'].forEach(id=>ro.observe($(id)));
+  addEventListener('hashchange',route);route();
+}).catch(err=>{document.querySelector('main').insertAdjacentHTML('afterbegin',`<p class="decision">Could not load the model data (${err.message}). Reload the page.</p>`)});
+}
+</script>
+</body>
+</html>
