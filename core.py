@@ -55,7 +55,7 @@ def popularity_of(pop_map, meal, dish):
 
 def add_features(df, pop_map):
     df = df.copy()
-    # Popularity of the rotating dish served at that meal, so staples "know" what they are paired with
+    # Popularity of the rotating dish served at that meal, so roti "knows" which curry it is served with
     rot = df[df.is_rotating == 1][["date", "meal", "dish"]].rename(columns={"dish": "rot_dish"})
     df = df.merge(rot, on=["date", "meal"], how="left")
     df["rotating_popularity"] = [popularity_of(pop_map, m, d) if isinstance(d, str) else 1.0
@@ -67,9 +67,9 @@ def training_target(df):
     return np.where(df.ran_out == 1, df.consumed_kg * RAN_OUT_UPLIFT, df.consumed_kg)
 
 
-def staff_usual_kg(meal, category):
-    """What the kitchen cooks today without ZeroPlate."""
-    return C.HOSTEL_STRENGTH * C.STAFF_USUAL_TURNOUT[meal] * C.PORTION_KG[category] * C.STAFF_SAFETY_BUFFER
+def staff_usual_kg(meal, dish, category):
+    """What the kitchen prepares today without ZeroPlate."""
+    return C.usual_kg(meal, dish, category)
 
 
 # ---------- model ----------
@@ -88,16 +88,11 @@ def load_metrics():
 
 
 def build_menu_rows(day: date, menu: dict, conditions: dict, pop_map: dict):
-    """menu: {meal: {"rotating": dish, "dessert": dish or None}}"""
+    """menu: {"Lunch": curry name, "Dinner": curry name}. Breakfast items are fixed."""
     rows = []
     for meal in C.MEALS:
-        pick = menu[meal]["rotating"]
-        dessert = menu[meal].get("dessert")
-        items = [(n, cat, 0) for n, cat in C.STAPLES[meal]]
-        items.append((pick, C.ROTATING[meal][pick][0], 1))
-        if dessert:
-            items.append((dessert, "dessert", 0))
-        for name, cat, is_rot in items:
+        curry = menu.get(meal) if meal in C.CURRY_MEALS else None
+        for name, cat, pk, is_rot in C.items_for(meal, curry):
             rows.append({
                 "date": day.isoformat(), "meal": meal, "dish": name, "category": cat,
                 "is_rotating": is_rot, "day_of_week": day.weekday(),
@@ -107,7 +102,8 @@ def build_menu_rows(day: date, menu: dict, conditions: dict, pop_map: dict):
                 "is_event": int(conditions.get("event", False)),
                 "is_rainy": int(conditions.get("rainy", False)),
                 "temp_c": float(conditions.get("temp_c", 29.0)),
-                "rotating_popularity": popularity_of(pop_map, meal, pick),
+                "rotating_popularity": popularity_of(pop_map, meal, curry) if curry else 1.0,
+                "plate_kg": pk,
             })
     return pd.DataFrame(rows)
 
@@ -117,8 +113,10 @@ def predict_day(model_bundle, day, menu, conditions, buffer=None):
     rows = build_menu_rows(day, menu, conditions, model_bundle["popularity"])
     rows["predicted_kg"] = model_bundle["dish_model"].predict(rows[FEATURES]).clip(min=0)
     rows["recommended_kg"] = rows.predicted_kg * buffer
-    rows["usual_kg"] = [staff_usual_kg(m, c) for m, c in zip(rows.meal, rows.category)]
+    rows["usual_kg"] = [staff_usual_kg(m, d, c) for m, d, c in zip(rows.meal, rows.dish, rows.category)]
     rows["saving_kg"] = rows.usual_kg - rows.recommended_kg
+    rows["recommended_plates"] = (rows.recommended_kg / rows.plate_kg).round().astype(int)
+    rows["usual_plates"] = (rows.usual_kg / rows.plate_kg).round().astype(int)
 
     meal_rows = rows.groupby("meal", sort=False).first().reset_index()
     meal_rows["predicted_headcount"] = model_bundle["headcount_model"].predict(
@@ -196,3 +194,53 @@ def send_telegram(text, token, chat_id):
             return ok, "Sent via Telegram" if ok else "Telegram returned an error"
     except Exception as e:  # network errors, bad token
         return False, f"Telegram send failed: {e}"
+
+
+# ---------- student RSVPs ----------
+
+def fuse_headcount(ml_headcount, ml_sd, responses, yes_share, footfall=None, showup=None):
+    """Blend the AI headcount forecast with partial student RSVPs.
+
+    Each estimate is weighted by the inverse of its variance: the model's backtest
+    error versus the sampling error of the responses (with a finite-population
+    correction) plus a 6% allowance for students who don't answer honestly.
+    Returns (blended_headcount, weight_on_rsvp).
+    """
+    footfall = footfall or C.CANTEEN_FOOTFALL
+    showup = showup or C.RSVP_SHOWUP
+    if responses < 15:
+        return float(ml_headcount), 0.0
+    p = min(max(yes_share, 0.01), 0.99)
+    est = footfall * p * showup
+    fpc = max(1 - responses / footfall, 0.0) ** 0.5
+    sd_rsvp = ((footfall * (p * (1 - p) / responses) ** 0.5 * fpc) ** 2 + (0.06 * est) ** 2) ** 0.5
+    w = (1 / sd_rsvp ** 2) / (1 / sd_rsvp ** 2 + 1 / max(ml_sd, 1) ** 2)
+    return w * est + (1 - w) * ml_headcount, w
+
+
+# ---------- kitchen logger ----------
+
+def vessel_to_kg(litres, fill_fraction):
+    """Leftover estimate without a scale: vessel size x fill level x food density."""
+    return litres * fill_fraction * C.FOOD_DENSITY_KG_PER_L
+
+
+# ---------- live weather ----------
+
+def fetch_weather(day, lat=None, lon=None):
+    """Forecast max temperature (C) and rain (mm) for a date from Open-Meteo (free, no key).
+    Returns None when offline, so callers fall back to manual input."""
+    lat, lon = lat or C.CAMPUS_LAT, lon or C.CAMPUS_LON
+    url = ("https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}"
+           "&daily=temperature_2m_max,precipitation_sum&timezone=Asia%2FKolkata&forecast_days=16").format(lat, lon)
+    try:
+        with urllib.request.urlopen(url, timeout=8) as r:
+            d = json.loads(r.read())["daily"]
+        i = d["time"].index(day.isoformat())
+        return {"temp_c": d["temperature_2m_max"][i], "rain_mm": d["precipitation_sum"][i] or 0.0}
+    except Exception:
+        return None
+
+
+def holiday_name(day):
+    return C.TELANGANA_HOLIDAYS.get(day.isoformat())

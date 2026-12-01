@@ -1,15 +1,15 @@
 {
   "test_period": "2026-11-01 to 2026-11-21",
   "test_days": 21,
-  "dish_mae_kg": 7.14,
-  "dish_accuracy_pct": 90.5,
-  "usual_method_mae_kg": 31.57,
-  "headcount_mae": 26.3,
-  "usual_waste_kg": 6404.9,
-  "zeroplate_waste_kg": 2179.8,
-  "waste_reduction_pct": 66.0,
-  "usual_ran_out": 33,
-  "zeroplate_ran_out": 18,
-  "dishes_served": 216,
-  "kg_saved_per_day": 201.2
+  "dish_mae_kg": 4.28,
+  "dish_accuracy_pct": 89.7,
+  "usual_method_mae_kg": 11.81,
+  "headcount_mae": 28.7,
+  "usual_waste_kg": 3007.6,
+  "zeroplate_waste_kg": 1528.0,
+  "waste_reduction_pct": 49.2,
+  "usual_ran_out": 80,
+  "zeroplate_ran_out": 45,
+  "dishes_served": 294,
+  "kg_saved_per_day": 70.5
 }
