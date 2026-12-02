@@ -377,6 +377,13 @@ elif page == "🏫 Food & Distribution Point":
             st.dataframe(pd.DataFrame([{"Time": f"{now + timedelta(minutes=t):%I:%M %p}", "Step": txt} for t, txt in trip["timeline"]]),
                          hide_index=True, use_container_width=True)
             b["status"] = "Picked up"
+            veh = next(v for v in C.DELIVERY_VEHICLES if v["id"] == trip["vehicle"])
+            homes = [next(h for h in C.NEARBY_HOMES if h["name"] == d["to"]) for d in trip["drops"]]
+            stops = [veh, DS._college("MGIT"), *homes]
+            st.link_button("Open driver route in Google Maps ↗", DS.google_maps_link(stops))
+            real = DS.road_route(stops)
+            if real:
+                st.success(f"Real road route on Hyderabad streets (OSRM): {real['km']:.1f} km, about {real['min']:.0f} min with city traffic.")
             vmap = pd.DataFrame([{"lat": v["lat"], "lon": v["lon"], "who": v["id"], "kind": "Vehicle"} for v in C.DELIVERY_VEHICLES] +
                                 [{"lat": h["lat"], "lon": h["lon"], "who": h["name"], "kind": h["kind"]} for h in C.NEARBY_HOMES] +
                                 [{"lat": DS._college("MGIT")["lat"], "lon": DS._college("MGIT")["lon"], "who": f"{college} Food Point", "kind": "Food point"}])
@@ -384,6 +391,10 @@ elif page == "🏫 Food & Distribution Point":
             style = {"map_style": "open-street-map"} if hasattr(px, "scatter_map") else {"mapbox_style": "open-street-map"}
             vf = fn(vmap, lat="lat", lon="lon", color="kind", hover_name="who", zoom=12, height=380, **style)
             vf.update_traces(marker={"size": 14})
+            if real:
+                lon, lat = zip(*real["coords"])
+                tr = go.Scattermap if hasattr(go, "Scattermap") else go.Scattermapbox
+                vf.add_trace(tr(lon=list(lon), lat=list(lat), mode="lines", line={"width": 5, "color": "#e0a800"}, name="Route"))
             vf.update_layout(margin=dict(l=0, r=0, t=0, b=0), legend_title="")
             st.plotly_chart(vf, use_container_width=True)
     else:

@@ -309,7 +309,7 @@ section[hidden]{display:none}
 
 <!-- DELIVERY -->
 <section id="v-delivery" hidden>
-  <div class="vh"><div><h1>Live food delivery</h1><p>Cooked food has a "golden window", just like an ambulance's golden hour. When a batch is packed at the food point, ZeroPlate calls the nearest available vehicle, which picks up and delivers to the nearest old-age home and orphanage before the window closes.</p></div></div>
+  <div class="vh"><div><h1>Golden-hour food dispatch</h1><p>Cooked food has a "golden window", just like an ambulance's golden hour. When a batch is packed at the food point, ZeroPlate calls the nearest available vehicle, which picks up and delivers to the nearest old-age home and orphanage before the window closes.</p></div></div>
   <div class="side">
     <div class="panel">
       <h3>1 · Choose a packed batch</h3>
@@ -326,9 +326,13 @@ section[hidden]{display:none}
         <div class="kpi"><b id="dvEta">--</b><span id="dvEtaL">last delivery</span></div>
         <div class="kpi"><b id="dvMeals">--</b><span>meals on board</span></div>
       </div>
-      <div class="panel"><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS">Locations are approximate; recipients are samples to replace with real homes near the campus.</p>
-        <div class="fig" style="min-height:360px"><svg id="dvMap" role="img" aria-label="Live delivery map"></svg></div>
-        <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle</span><span><i style="background:var(--leaf)"></i>Food point</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span></div></div>
+      <div class="panel"><div class="vh" style="margin:0 0 6px;align-items:center"><div><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS" style="margin:0">3D city view · drag to rotate · locations approximate, homes are samples</p></div>
+          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="true">Follow vehicle</button></div></div>
+        <div class="fig" style="min-height:460px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
+        <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><a class="btn alt" id="dvGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none">Open driver route in Google Maps ↗</a><span class="muted" id="dvMode"></span></p>
+        <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle &amp; planned route</span><span><i style="background:var(--leaf)"></i>Food point &amp; route driven</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span><span><i style="background:#8a96a8"></i>Main road (35 km/h)</span><span><i style="background:var(--chili)"></i>Jammed junction (peak hour)</span></div></div>
+      <div class="panel"><h3>Route optimiser</h3><p class="sub" id="dvOptS">Every free vehicle and every visiting order is tried on the road network; the fastest safe plan wins.</p>
+        <div class="kpis" id="dvOptK" style="margin:0 0 12px"></div><div class="scroll"><table id="dvOpt"></table></div></div>
       <div class="g2e">
         <div class="panel"><h3>Trip timeline</h3><ul class="tl" id="dvTL"></ul></div>
         <div class="panel"><h3>Delivery receipts</h3><p class="sub">The home confirms what arrived; the record is kept for FSSAI donation logs.</p><div id="dvRec"><p class="muted">No deliveries yet.</p></div></div>
@@ -567,10 +571,12 @@ function fuse(meal,h){
 /* ---------- navigation ---------- */
 const navHtml=VIEWS.map(([k,t])=>`<a href="#${k}" data-v="${k}">${t}</a>`).join('');
 $('rail').innerHTML=navHtml;$('tabs').innerHTML=navHtml;
+let realKick=false;
 function route(){
   const v=VIEWS.some(([k])=>k===location.hash.slice(1))?location.hash.slice(1):'command';
   for(const [k] of VIEWS)$('v-'+k).hidden=k!==v;
   document.querySelectorAll('[data-v]').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(v==='delivery'&&!realKick&&D){realKick=true;initRealMap()}
   requestAnimationFrame(()=>{drawAll()});
 }
 
@@ -978,7 +984,7 @@ async function loadWeather(){
 
 /* ---------- Food & Distribution Point + collection network ---------- */
 const NET={
-  colleges:[{id:'MGIT',name:'MGIT, Gandipet',lat:17.4152,lon:78.3233},{id:'CMR',name:'CMR, Kandlakoya',lat:17.5959,lon:78.4869},{id:'PEC',name:'Pallavi Engg. College, Kuntloor',lat:17.3608,lon:78.6115}],
+  colleges:[{id:'MGIT',name:'MGIT, Gandipet',lat:17.4116,lon:78.3207},{id:'CMR',name:'CMR, Kandlakoya',lat:17.5959,lon:78.4869},{id:'PEC',name:'Pallavi Engg. College, Kuntloor',lat:17.3608,lon:78.6115}],
   hub:{name:'Transfer station (sample)',lat:17.4033,lon:78.4627},
   homes:[{name:'Old-age home (sample), Mehdipatnam',lat:17.3945,lon:78.4386,cap:30,type:'Old-age home'},{name:'Night shelter (sample), Secunderabad',lat:17.4399,lon:78.4983,cap:45,type:'Shelter'},
          {name:'Children\'s home (sample), Uppal',lat:17.4058,lon:78.5591,cap:25,type:'Children\'s home'},{name:'Food bank (sample), Kukatpally',lat:17.4948,lon:78.3996,cap:60,type:'NGO'}]
@@ -1078,7 +1084,7 @@ function bindPoint(){
 
 /* ---------- live food delivery: golden-window dispatch ---------- */
 const DV_PLACES={
-  point:{name:'MGIT Food Point',lat:17.4152,lon:78.3233},
+  point:{name:'MGIT Food Point',lat:17.4116,lon:78.3207},
   homes:[{name:'Old-age home (sample), Narsingi',kind:'Old-age home',lat:17.3870,lon:78.3570,cap:25},
          {name:'Orphanage (sample), Kokapet',kind:'Orphanage',lat:17.3990,lon:78.3380,cap:20},
          {name:'Old-age home (sample), Manikonda',kind:'Old-age home',lat:17.4040,lon:78.3860,cap:30},
@@ -1092,27 +1098,83 @@ let DV=null,dvTimer=null;
 const dvKm=(a,b)=>km(a,b); // road distance estimate (haversine × 1.3)
 const dvMin=(a,b)=>dvKm(a,b)/DV_SPEED*60;
 function dvBatches(){return PT.batches.filter(b=>(b.college==='MGIT'||b.mine)&&b.status===0&&decide(b).type!=='Compost')}
-function dvPlan(b){
-  const P=DV_PLACES.point,avail=DV_PLACES.vehicles.filter(v=>!v.busy&&v.cap>=b.kg).sort((x,z)=>dvMin(x,P)-dvMin(z,P));
-  const veh=avail[0]||DV_PLACES.vehicles.filter(v=>!v.busy).sort((x,z)=>dvMin(x,P)-dvMin(z,P))[0];
-  const near=k=>DV_PLACES.homes.filter(h=>h.kind===k).sort((x,z)=>dvMin(P,x)-dvMin(P,z))[0];
-  let stops=[near('Old-age home'),near('Orphanage')];
-  if(dvMin(P,stops[1])<dvMin(P,stops[0]))stops.reverse();
-  let left=b.kg;const drops=stops.map((h,i)=>{const give=i===stops.length-1?left:Math.min(h.cap,Math.round(b.kg/2*2)/2);left-=give;return{h,kg:give}});
-  if(drops[1].kg>drops[1].h.cap){const extra=drops[1].kg-drops[1].h.cap;drops[1].kg=drops[1].h.cap;drops[0].kg+=extra}
-  // timeline in minutes from the request
-  const ev=[];let t=0,cur=veh;
-  ev.push({t:0,txt:`${veh.id} (${veh.type}) assigned, ${fmt(dvKm(veh,P),1)} km away`,at:veh});
-  t+=dvMin(veh,P);ev.push({t,txt:`Arrived at ${P.name}`,at:P});
-  t+=DV_LOAD;ev.push({t,txt:`Loaded ${fmt(b.kg,1)} kg (${b.code}), sealed boxes checked`,at:P});cur=P;
-  for(const d of drops){t+=dvMin(cur,d.h);ev.push({t,txt:`Arrived at ${d.h.name.replace(' (sample)','')}`,at:d.h});t+=DV_DROP;ev.push({t,txt:`Handed over ${fmt(d.kg,1)} kg ≈ ${fmt(d.kg/D.cfg.kgMeal)} meals, receipt signed`,at:d.h,drop:d});cur=d.h}
-  const route=[veh,P,...drops.map(d=>d.h)];
-  return{b,veh,drops,ev,route,total:t,t:0,startLeft:leftMin(b),receipts:[]};
+/* Road network: a city grid (main roads every 4th street) built around the campus.
+   Fastest paths by Dijkstra; travel times from road speeds; congestion at a junction in peak hour. */
+const LAT0=17.40,LON0=78.36,KX=111.32*Math.cos(LAT0*Math.PI/180),KY=110.57;
+const toXY=p=>({x:(p.lon-LON0)*KX,y:(p.lat-LAT0)*KY});
+const JAM={lat:17.3925,lon:78.3475,r:0.95,name:'Narsingi–Kokapet junction'};
+let RG=null;S.peak=false;
+function buildRoads(){
+  const pts=[DV_PLACES.point,...DV_PLACES.homes,...DV_PLACES.vehicles].map(toXY),STEP=.6;
+  const x0=Math.min(...pts.map(p=>p.x))-1.2,x1=Math.max(...pts.map(p=>p.x))+1.2,y0=Math.min(...pts.map(p=>p.y))-1.2,y1=Math.max(...pts.map(p=>p.y))+1.2;
+  const nx=Math.round((x1-x0)/STEP)+1,ny=Math.round((y1-y0)/STEP)+1,nodes=[],adj=[],edges=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){nodes.push({x:x0+i*STEP,y:y0+j*STEP,i,j});adj.push([])}
+  const jm=toXY(JAM);
+  const add=(a,b,main)=>{const A=nodes[a],B=nodes[b],len=Math.hypot(A.x-B.x,A.y-B.y),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,jam=Math.hypot(mx-jm.x,my-jm.y)<JAM.r;
+    const e={a,b,len,main,jam};edges.push(e);adj[a].push(e);adj[b].push(e)};
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const id=j*nx+i;if(i<nx-1)add(id,id+1,j%4===0);if(j<ny-1)add(id,id+nx,i%4===0)}
+  // a diagonal expressway, like the city's ring road
+  for(let k=0;k<Math.min(nx,ny)-1;k++){const a=k*nx+k,b=(k+1)*nx+k+1;const e={a,b,len:Math.hypot(STEP,STEP),main:2,jam:false};edges.push(e);adj[a].push(e);adj[b].push(e)}
+  RG={nodes,adj,edges,nx,ny,STEP};
+  // seeded buildings in blocks away from roads and places
+  seed=4242;RG.blds=[];const places=pts;
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){if(rnd()<.52)continue;const cx=x0+(i+.5)*STEP,cy=y0+(j+.5)*STEP;
+    if(places.some(p=>Math.hypot(p.x-cx,p.y-cy)<.45))continue;const w=.16+rnd()*.2,d=.16+rnd()*.2,h=.06+Math.pow(rnd(),2)*.36;
+    RG.blds.push({x:cx+(rnd()-.5)*.15,y:cy+(rnd()-.5)*.15,w,d,h})}
 }
-function dvPos(){ // vehicle position at DV.t along the route
-  const E=DV.ev;let prev={t:0,at:DV.veh};
-  for(const e of E){if(DV.t<=e.t){const span=e.t-prev.t,f=span>0?(DV.t-prev.t)/span:1;return{lat:prev.at.lat+(e.at.lat-prev.at.lat)*f,lon:prev.at.lon+(e.at.lon-prev.at.lon)*f}}prev=e}
-  return{lat:prev.at.lat,lon:prev.at.lon};
+const speedOf=e=>e.main===2?45:e.main?35:18;
+const edgeMin=e=>(S.peak&&e.jam?e.len/6:e.len/speedOf(e))*60;
+function snap(p){const q=toXY(p);let best=0,bd=1e9;RG.nodes.forEach((n,k)=>{const d=Math.hypot(n.x-q.x,n.y-q.y);if(d<bd){bd=d;best=k}});return{k:best,d:bd,q}}
+function road(a,b){ // fastest road path between two places
+  const A=snap(a),B=snap(b),N=RG.nodes.length,dist=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),pe=new Array(N),done=new Uint8Array(N);
+  dist[A.k]=0;
+  for(let it=0;it<N;it++){let u=-1,bd=Infinity;for(let k=0;k<N;k++)if(!done[k]&&dist[k]<bd){bd=dist[k];u=k}if(u<0||u===B.k)break;done[u]=1;
+    for(const e of RG.adj[u]){const v=e.a===u?e.b:e.a,nd=dist[u]+edgeMin(e);if(nd<dist[v]){dist[v]=nd;prev[v]=u;pe[v]=e}}}
+  const path=[B.q];let k=B.k,km_=0;const used=[];while(k!==-1){path.push(RG.nodes[k]);if(pe[k]){km_+=pe[k].len;used.push(pe[k])}k=prev[k]}path.push(A.q);path.reverse();
+  const access=(A.d+B.d)/18*60;return{path,min:dist[B.k]+access,km:km_+A.d+B.d,jam:used.some(e=>e.jam)}
+}
+let ROADCACHE={};
+const roadC=(a,b)=>{const k=`${a.lat},${a.lon}|${b.lat},${b.lon}|${S.peak}`;return ROADCACHE[k]||(ROADCACHE[k]=road(a,b))};
+function dvOptions(b){
+  if(!RG)buildRoads();
+  const P=DV_PLACES.point,free=DV_PLACES.vehicles.filter(v=>!v.busy),fits=free.filter(v=>v.cap>=b.kg);
+  const near=k=>DV_PLACES.homes.filter(h=>h.kind===k).sort((x,z)=>roadC(P,x).min-roadC(P,z).min)[0];
+  const H=[near('Old-age home'),near('Orphanage')],opts=[];
+  for(const v of (fits.length?fits:free))for(const order of [[H[0],H[1]],[H[1],H[0]]]){
+    const legs=[roadC(v,P),roadC(P,order[0]),roadC(order[0],order[1])],t=sum(legs,l=>l.min)+DV_LOAD+2*DV_DROP;
+    opts.push({v,order,legs,t,km:sum(legs,l=>l.km),jam:legs.some(l=>l.jam)})}
+  opts.sort((x,z)=>x.t-z.t);
+  // what a dispatcher without ZeroPlate would do: closest vehicle as the crow flies, old-age home first, no traffic awareness
+  const crow=(fits.length?fits:free).slice().sort((x,z)=>dvKm(x,P)-dvKm(z,P))[0],nv=opts.find(o=>o.v===crow&&o.order[0].kind==='Old-age home');
+  return{opts,best:opts[0],naive:nv||opts[opts.length-1]};
+}
+function dvPlan(b){
+  const O=dvOptions(b),o=O.best,P=DV_PLACES.point;
+  let left=b.kg;const drops=o.order.map((h,i)=>{const give=i===1?Math.round(left*10)/10:Math.min(h.cap,Math.round(b.kg/2*10)/10);left-=give;return{h,kg:give}});
+  if(drops[1].kg>drops[1].h.cap){const ex=drops[1].kg-drops[1].h.cap;drops[1].kg=drops[1].h.cap;drops[0].kg+=ex}
+  const ev=[],legs=[];let t=0;
+  ev.push({t:0,txt:`${o.v.id} (${o.v.type}) assigned: fastest of ${O.opts.length} options`,at:o.v});
+  legs.push({t0:0,t1:o.legs[0].min,path:o.legs[0].path});t+=o.legs[0].min;
+  ev.push({t,txt:`Arrived at ${P.name} · ${fmt(o.legs[0].km,1)} km by road`,at:P});
+  t+=DV_LOAD;ev.push({t,txt:`Loaded ${fmt(b.kg,1)} kg (${b.code}), sealed boxes checked`,at:P});
+  o.order.forEach((h,i)=>{const L=o.legs[i+1];legs.push({t0:t,t1:t+L.min,path:L.path});t+=L.min;
+    ev.push({t,txt:`Arrived at ${h.name.replace(' (sample)','')} · ${fmt(L.km,1)} km${S.peak&&L.jam?' (through traffic)':''}`,at:h});
+    t+=DV_DROP;ev.push({t,txt:`Handed over ${fmt(drops[i].kg,1)} kg ≈ ${fmt(drops[i].kg/D.cfg.kgMeal)} meals, receipt signed`,at:h,drop:drops[i]})});
+  return{b,veh:o.v,drops,ev,legs,route:[o.v,P,...o.order],total:t,t:0,startLeft:leftMin(b),receipts:[],O};
+}
+function dvPos(){ // vehicle position (x,y in km) along the road path at DV.t
+  if(!DV)return null;if(DV.real){const r=realPos(DV);return toXY({lat:r.lat,lon:r.lon})}let L=DV.legs.find(l=>DV.t>=l.t0&&DV.t<=l.t1);
+  if(!L){const last=DV.legs.filter(l=>DV.t>l.t1).pop();if(!last)return toXY(DV.veh);const p=last.path[last.path.length-1];return{x:p.x,y:p.y}}
+  const P=L.path,seg=[];let tot=0;for(let i=1;i<P.length;i++){const d=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);seg.push(d);tot+=d}
+  let want=tot*(DV.t-L.t0)/Math.max(L.t1-L.t0,1e-6);for(let i=1;i<P.length;i++){if(want<=seg[i-1]){const f=seg[i-1]?want/seg[i-1]:0;return{x:P[i-1].x+(P[i].x-P[i-1].x)*f,y:P[i-1].y+(P[i].y-P[i-1].y)*f}}want-=seg[i-1]}
+  return{x:P[P.length-1].x,y:P[P.length-1].y};
+}
+function renderOpt(plan){
+  if(!plan){$('dvOpt').innerHTML='';$('dvOptK').innerHTML='';return}
+  const O=plan.O,best=O.best,nv=O.naive,save=nv.t-best.t;
+  $('dvOptK').innerHTML=[[fmt(best.t)+' min','optimised trip'],[fmt(nv.t)+' min','without optimisation'],[(save>0.5?fmt(save):'0')+' min','faster · '+fmt(Math.max(nv.km-best.km,0),1)+' km less'],[S.peak?'On':'Off','peak-hour traffic']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('dvOptS').textContent=`${O.opts.length} plans tried on the road network (${DV_PLACES.vehicles.filter(v=>!v.busy).length} free vehicles × 2 visiting orders). "Without optimisation" = nearest vehicle as the crow flies, old-age home first, ignoring traffic.`;
+  $('dvOpt').innerHTML=`<thead><tr><th>Vehicle</th><th>Visiting order</th><th class="num">Road km</th><th class="num">Trip</th><th class="num">Window to spare</th><th></th></tr></thead><tbody>`+O.opts.map(o=>`<tr${o===best?' style="background:light-dark(#e8f4ec,#163021)"':''}><td>${o.v.id} · ${o.v.type}</td><td>MGIT → ${o.order.map(h=>h.kind).join(' → ')}${S.peak&&o.jam?' <span class="pill p-bad">through jam</span>':''}</td><td class="num">${fmt(o.km,1)}</td><td class="num">${fmt(o.t)} min</td><td class="num">${fmt(plan.startLeft-o.t)} min</td><td>${o===best?'<span class="pill p-good">Chosen</span>':o===nv?'<span class="pill p-warn">Usual pick</span>':''}</td></tr>`).join('')+'</tbody>';
 }
 function renderDelivery(){
   const bs=DV?[DV.b,...dvBatches().filter(x=>x.code!==DV.b.code)]:dvBatches(),sel=$('dvBatch'),keep=sel.value;
@@ -1121,9 +1183,11 @@ function renderDelivery(){
   const b=DV?DV.b:bs.find(x=>x.code===sel.value);
   $('dvBatchInfo').textContent=b?`Cooked ${fmt((Date.now()-b.cooked)/60000)} min ago · golden window ${b.safe/60} h from cooking`:'';
   const P=DV_PLACES.point,pick=DV?DV.veh.id:(b?dvPlan(b).veh.id:'');
-  $('dvVehicles').innerHTML=DV_PLACES.vehicles.slice().sort((x,z)=>dvMin(x,P)-dvMin(z,P)).map(v=>`<div class="veh ${v.id===pick?'pick':''}"><span><b>${v.id}</b> · ${v.type} · carries ${v.cap} kg<br><span class="muted">${fmt(dvKm(v,P),1)} km · about ${fmt(dvMin(v,P))} min to MGIT</span></span><span class="pill ${v.busy?'p-bad':v.id===pick?'p-good':'p-info'}">${v.busy?'On another trip':v.id===pick?'Assigned':'Available'}</span></div>`).join('');
-  $('dvGo').disabled=!b||!!DV;
-  const plan=DV||(b?dvPlan(b):null);
+  if(!RG)buildRoads();
+  $('dvVehicles').innerHTML=DV_PLACES.vehicles.slice().sort((x,z)=>roadC(x,P).min-roadC(z,P).min).map(v=>`<div class="veh ${v.id===pick?'pick':''}"><span><b>${v.id}</b> · ${v.type} · carries ${v.cap} kg<br><span class="muted">${fmt(roadC(v,P).km,1)} km by road · about ${fmt(roadC(v,P).min)} min to MGIT</span></span><span class="pill ${v.busy?'p-bad':v.id===pick?'p-good':'p-info'}">${v.busy?'On another trip':v.id===pick?'Assigned':'Available'}</span></div>`).join('');
+  $('dvGo').disabled=!b||!!DV;$('dvPeak').disabled=!!DV;
+  let plan=DV;
+  if(!plan&&b){const rk=b.code+'|'+S.peak;if(REAL.ready&&!REAL.routeFail){if(REAL.plans[rk])plan=REAL.plans[rk];else{realPlan(b).then(()=>renderDelivery()).catch(()=>renderDelivery())}}if(!plan)plan=dvPlan(b)}
   if(!plan){$('dvLeft').textContent='--';$('dvEta').textContent='--';$('dvMeals').textContent='--';$('dvTL').innerHTML='';drawDv();return}
   const now=DV?DV.t:0,left=Math.round(plan.startLeft-now),margin=plan.startLeft-plan.total;
   $('dvLeft').textContent=left>0?`${Math.floor(left/60)}h ${String(left%60).padStart(2,'0')}m`:'Closed';
@@ -1135,25 +1199,60 @@ function renderDelivery(){
   const clock=m=>new Date((DV?DV.start:Date.now())+m*60000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
   $('dvTL').innerHTML=plan.ev.map((e,i)=>{const st=!DV?'':now>=e.t?'done':(i===0||now>=plan.ev[i-1].t)?'now':'';return `<li class="${st}"><time>${clock(e.t)}</time><i></i><span>${e.txt}</span></li>`}).join('')+
     `<li class="${done?'done':''}"><time>${clock(plan.startLeft)}</time><i></i><span>Golden window closes: food must be delivered before this</span></li>`;
-  $('dvMapT').textContent=DV?(done?'Trip complete':`${DV.veh.id} on the way`):`Planned route: ${plan.veh.id} → MGIT → ${plan.drops.map(d=>d.h.kind.toLowerCase()).join(' → ')}`;
-  drawDv(plan);
+  $('dvMapT').textContent=DV?(done?'Trip complete':`${DV.veh.id} on the way`):`Optimised route: ${plan.veh.id} → MGIT → ${plan.drops.map(d=>d.h.kind.toLowerCase()).join(' → ')}`;
+  renderOpt(plan);
+  if(plan&&!plan.real){const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`}
+  if(REAL.ready&&$('dvReal').getAttribute('aria-pressed')==='true'){drawReal(plan)}else drawDv(plan);
 }
+let CAM={rot:-0.55,zoom:1,cx:null,cy:null};
 function drawDv(plan){
-  const s=$('dvMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const pts=[DV_PLACES.point,...DV_PLACES.homes,...DV_PLACES.vehicles],la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon),pad=52;
-  const x=v=>pad+(v-Math.min(...lo))/(Math.max(...lo)-Math.min(...lo))*(W-2*pad),y=v=>H-pad-(v-Math.min(...la))/(Math.max(...la)-Math.min(...la))*(H-2*pad);
-  let g=`<rect width="${W}" height="${H}" rx="14" fill="var(--bg)" stroke="var(--line)"/>`;
-  for(let i=1;i<8;i++)g+=`<line x1="${W*i/8}" x2="${W*i/8+20}" y1="0" y2="${H}" stroke="var(--line)" stroke-width="${i%3?1:3}" opacity=".6"/><line x1="0" x2="${W}" y1="${H*i/8}" y2="${H*i/8-14}" stroke="var(--line)" stroke-width="${i%3?1:3}" opacity=".6"/>`;
-  const lab=(px,py,t,sub,b)=>{const L=px>W*.6;return `<text x="${px+(L?-14:14)}" y="${py-2}" text-anchor="${L?'end':'start'}" font-size="13" font-weight="${b?700:500}" fill="var(--ink)">${W<500?t.split(/[ ,(]/)[0]:t}</text>${sub?`<text x="${px+(L?-14:14)}" y="${py+14}" text-anchor="${L?'end':'start'}" font-size="12" fill="var(--mute)">${sub}</text>`:''}`};
-  if(plan){const r=plan.route;g+=`<path d="M${r.map(p=>`${x(p.lon)},${y(p.lat)}`).join('L')}" fill="none" stroke="var(--tur)" stroke-width="4" stroke-dasharray="8 6" stroke-linejoin="round"/>`;
-    if(DV){const ps=[];for(const e of [{t:0,at:DV.veh},...DV.ev]){if(e.t<=DV.t)ps.push(e.at)}const vp=dvPos();ps.push(vp);g+=`<path d="M${ps.map(p=>`${x(p.lon)},${y(p.lat)}`).join('L')}" fill="none" stroke="var(--leaf)" stroke-width="5" stroke-linejoin="round"/>`}}
-  for(const h of DV_PLACES.homes){const on=plan&&plan.drops.some(d=>d.h===h),got=DV&&DV.receipts.find(r=>r.h===h);g+=`<circle cx="${x(h.lon)}" cy="${y(h.lat)}" r="${on?10:7}" fill="var(--sky)" opacity="${on?1:.45}"/>`+lab(x(h.lon),y(h.lat),h.kind+(on?'':' '),got?`received ${fmt(got.kg,1)} kg ✓`:on?`takes up to ${h.cap} kg`:'',on)}
-  const P=DV_PLACES.point;g+=`<rect x="${x(P.lon)-12}" y="${y(P.lat)-12}" width="24" height="24" rx="5" fill="var(--leaf)"/>`+lab(x(P.lon),y(P.lat),(PT.college||'MGIT')+' Food Point','pickup',true);
-  for(const v of DV_PLACES.vehicles){if(DV&&v===DV.veh)continue;g+=`<circle cx="${x(v.lon)}" cy="${y(v.lat)}" r="6" fill="var(--grey)"/><text x="${x(v.lon)+10}" y="${y(v.lat)+4}" font-size="11.5" fill="var(--mute)">${v.id}${v.busy?' (busy)':''}</text>`}
-  const vp=DV?dvPos():plan?plan.veh:null;
-  if(vp)g+=`<g transform="translate(${x(vp.lon)},${y(vp.lat)})"><rect x="-17" y="-11" width="34" height="22" rx="6" fill="var(--tur)" stroke="#fff" stroke-width="2"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="#1b1500">${(DV||plan).veh.id.slice(3)}</text></g>`;
+  const s=$('dvMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;if(!RG)buildRoads();
+  const ns=RG.nodes,xs=ns.map(n=>n.x),ys=ns.map(n=>n.y),mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
+  const vp=DV?dvPos():null,follow=$('dvFollow').getAttribute('aria-pressed')==='true'&&DV&&vp;
+  const fx=follow?vp.x*.6+mx*.4:mx,fy=follow?vp.y*.6+my*.4:my;
+  const span=Math.max(...xs)-Math.min(...xs),S0=Math.min(W,H*1.6)/span*0.95*CAM.zoom*(follow?1.15:.82);
+  const cr=Math.cos(CAM.rot),sr=Math.sin(CAM.rot),C30=.866,S30=.5,TILT=.82;
+  const P3=(x,y,z)=>{const X=x-fx,Y=y-fy,xr=X*cr-Y*sr,yr=X*sr+Y*cr;return[W/2+(xr-yr)*C30*S0,H*.55+(xr+yr)*S30*S0*TILT-z*S0*1.2,xr+yr]};
+  const pt=(x,y,z)=>{const p=P3(x,y,z);return p[0].toFixed(1)+','+p[1].toFixed(1)};
+  let g=`<defs><linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="light-dark(#dfeef7,#0c1a24)"/><stop offset="1" stop-color="light-dark(#f4f8f5,#101a14)"/></linearGradient>
+   <filter id="glow"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+   <rect width="${W}" height="${H}" rx="14" fill="url(#gsky)"/>`;
+  const X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
+  g+=`<polygon points="${pt(X0,Y0,0)} ${pt(X1,Y0,0)} ${pt(X1,Y1,0)} ${pt(X0,Y1,0)}" fill="light-dark(#e9efe6,#18241c)" stroke="var(--line)"/>`;
+  // roads
+  let roads='';for(const e of RG.edges){const A=ns[e.a],B=ns[e.b],jam=S.peak&&e.jam;const w=(e.main===2?5:e.main?3.4:1.4)*Math.min(S0/40,1.6);
+    roads+=`<line x1="${P3(A.x,A.y,0)[0]}" y1="${P3(A.x,A.y,0)[1]}" x2="${P3(B.x,B.y,0)[0]}" y2="${P3(B.x,B.y,0)[1]}" stroke="${jam?'var(--chili)':e.main?'#8a96a8':'light-dark(#c9d2cc,#2c3a31)'}" stroke-width="${w}" stroke-linecap="round" opacity="${jam?.9:1}"/>`}
+  g+=roads;
+  if(S.peak){const j=toXY(JAM),p=P3(j.x,j.y,0);g+=`<circle cx="${p[0]}" cy="${p[1]}" r="${JAM.r*S0*.75}" fill="var(--chili)" opacity=".10"/>`}
+  // route: planned (yellow) and driven (green)
+  if(plan&&plan.real){for(const L of plan.legs)g+=`<polyline points="${L.coords.map(c=>{const q=toXY({lon:c[0],lat:c[1]});return pt(q.x,q.y,.01)}).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="5" opacity=".9"/>`}
+  else if(plan){const legs=plan.legs||(DV&&DV.legs)||[];for(const L of legs)g+=`<polyline points="${L.path.map(p=>pt(p.x,p.y,.01)).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="5" stroke-linejoin="round" stroke-dasharray="9 7" filter="url(#glow)" opacity=".95"/>`;
+    if(DV){for(const L of DV.legs){if(DV.t<=L.t0)continue;const P=L.path;let pts=[P[0]];if(DV.t>=L.t1)pts=P;else{const cur=dvPos();const segs=[];let tot=0;for(let i=1;i<P.length;i++){const d=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);segs.push(d);tot+=d}
+        let want=tot*(DV.t-L.t0)/(L.t1-L.t0);for(let i=1;i<P.length;i++){if(want>segs[i-1]){pts.push(P[i]);want-=segs[i-1]}else break}pts.push(cur)}
+      g+=`<polyline points="${pts.map(p=>pt(p.x,p.y,.02)).join(' ')}" fill="none" stroke="var(--leaf)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`}}}
+  // 3D objects sorted far → near
+  const objs=[];
+  const box=(x,y,w,d,h,top,side1,side2,extra)=>{const c=[[x-w/2,y-d/2],[x+w/2,y-d/2],[x+w/2,y+d/2],[x-w/2,y+d/2]];
+    let out='';const faces=[[0,1,0,-1],[1,2,1,0],[2,3,0,1],[3,0,-1,0]];
+    for(const [a,b,nx,ny] of faces){const vx=nx*cr-ny*sr,vy=nx*sr+ny*cr;if(vx+vy<=0)continue;const shade=vx>vy?side1:side2;
+      out+=`<polygon points="${pt(c[a][0],c[a][1],0)} ${pt(c[b][0],c[b][1],0)} ${pt(c[b][0],c[b][1],h)} ${pt(c[a][0],c[a][1],h)}" fill="${shade}"/>`}
+    out+=`<polygon points="${c.map(q=>pt(q[0],q[1],h)).join(' ')}" fill="${top}"/>`;return out+(extra||'')};
+  for(const b of RG.blds)objs.push({d:P3(b.x,b.y,0)[2],svg:box(b.x,b.y,b.w,b.d,b.h,'light-dark(#f6f4ee,#3a463e)','light-dark(#d9d4c7,#2a332d)','light-dark(#c5bfb0,#232b26)')});
+  const label=(x,y,z,t,sub,col)=>{const p=P3(x,y,z);return `<g><rect x="${p[0]-4}" y="${p[1]-30}" width="${Math.max(t.length,sub.length)*6.9+12}" height="${sub?34:20}" rx="6" fill="var(--bg)" opacity=".92" stroke="${col}"/><text x="${p[0]+2}" y="${p[1]-16}" font-size="12.5" font-weight="700" fill="var(--ink)">${t}</text>${sub?`<text x="${p[0]+2}" y="${p[1]-2}" font-size="11.5" fill="var(--mute)">${sub}</text>`:''}</g>`};
+  const P=toXY(DV_PLACES.point);objs.push({d:P3(P.x,P.y,0)[2],svg:box(P.x,P.y,.34,.34,.62,'#3fae6e','#1d6a3c','#155230',label(P.x,P.y,.7,(PT.college||'MGIT')+' Food Point','pickup','var(--leaf)'))});
+  for(const h of DV_PLACES.homes){const q=toXY(h),on=plan&&plan.drops.some(d=>d.h===h),got=DV&&DV.receipts.find(r=>r.h===h);
+    objs.push({d:P3(q.x,q.y,0)[2],svg:box(q.x,q.y,.26,.26,on?.42:.24,on?'#6ea2ff':'light-dark(#c4d5f2,#2b3b57)',on?'#2563c9':'light-dark(#9fb6dd,#22314a)',on?'#1c4fa3':'light-dark(#8da5cf,#1c293e)',on?label(q.x,q.y,.5,h.kind,got?`received ${fmt(got.kg,1)} kg ✓`:`up to ${h.cap} kg`,'var(--sky)'):'')})}
+  for(const v of DV_PLACES.vehicles){if(DV&&v===DV.veh)continue;const q=toXY(v);objs.push({d:P3(q.x,q.y,0)[2],svg:box(q.x,q.y,.14,.1,.07,v.busy?'#9aa3ad':'#f5c84c','#c99a1c','#a87f12',`<text x="${P3(q.x,q.y,.12)[0]+8}" y="${P3(q.x,q.y,.12)[1]}" font-size="11" fill="var(--mute)">${v.id}${v.busy?' busy':''}</text>`)})}
+  const vq=vp||(plan?toXY(plan.veh):null);
+  if(vq){const id=(DV||plan).veh.id;objs.push({d:P3(vq.x,vq.y,0)[2]+.01,svg:`<ellipse cx="${P3(vq.x,vq.y,0)[0]}" cy="${P3(vq.x,vq.y,0)[1]}" rx="${.2*S0}" ry="${.09*S0}" fill="#000" opacity=".18"/>`+box(vq.x,vq.y,.2,.13,.11,'#ffd34d','#e0a800','#b88a00',label(vq.x,vq.y,.22,id,DV&&DV.t<DV.total?'on the way':'','var(--tur)'))})}
+  objs.sort((a,b)=>a.d-b.d);g+=objs.map(o=>o.svg).join('');
+  if(plan){for(const L of (plan.legs||[]))g+=`<polyline points="${L.path.map(p=>pt(p.x,p.y,.01)).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="2" stroke-dasharray="4 6" opacity=".55"/>`}
+  // compass
+  const N=P3(fx,fy+1,0),O=P3(fx,fy,0),ang=Math.atan2(N[1]-O[1],N[0]-O[0]);
+  g+=`<g transform="translate(${W-42},42)"><circle r="20" fill="var(--bg)" stroke="var(--line)"/><line x1="0" y1="0" x2="${14*Math.cos(ang)}" y2="${14*Math.sin(ang)}" stroke="var(--chili)" stroke-width="3"/><text x="${22*Math.cos(ang)}" y="${22*Math.sin(ang)+4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">N</text></g>`;
   s.innerHTML=g;
 }
+function currentPlan(){const b=dvBatches().find(x=>x.code===$('dvBatch').value);return b?dvPlan(b):null}
 function dvTick(){
   if(!DV)return;DV.t=Math.min(DV.t+1,DV.total);
   for(const e of DV.ev)if(e.drop&&DV.t>=e.t&&!DV.receipts.includes(e.drop)){DV.receipts.push(e.drop);
@@ -1162,12 +1261,129 @@ function dvTick(){
   renderDelivery();
 }
 function bindDelivery(){
+  const fig=$('dvFig');let drag=null;
+  fig.addEventListener('pointerdown',e=>{drag={x:e.clientX,r:CAM.rot};fig.setPointerCapture(e.pointerId);fig.style.cursor='grabbing'});
+  fig.addEventListener('pointermove',e=>{if(!drag)return;CAM.rot=drag.r+(e.clientX-drag.x)/220;drawDv(DV||currentPlan())});
+  fig.addEventListener('pointerup',()=>{drag=null;fig.style.cursor='grab'});
+  fig.addEventListener('wheel',e=>{e.preventDefault();CAM.zoom=Math.min(2.2,Math.max(.6,CAM.zoom*(e.deltaY<0?1.1:.9)));drawDv(DV||currentPlan())},{passive:false});
+  $('dvRotL').addEventListener('click',()=>{CAM.rot-=.35;drawDv(DV||currentPlan())});
+  $('dvRotR').addEventListener('click',()=>{CAM.rot+=.35;drawDv(DV||currentPlan())});
+  $('dvFollow').addEventListener('click',()=>{const b=$('dvFollow');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');drawDv(DV||currentPlan())});
+  $('dvPeak').addEventListener('click',()=>{if(DV)return;S.peak=!S.peak;$('dvPeak').setAttribute('aria-pressed',S.peak);ROADCACHE={};REAL.fitted=false;renderDelivery()});
+  $('dvReal').addEventListener('click',()=>{const on=$('dvReal').getAttribute('aria-pressed')!=='true';$('dvReal').setAttribute('aria-pressed',on);
+    if(on&&!REAL.map&&!REAL.failed)initRealMap();$('dvRealMap').hidden=!(on&&REAL.ready);$('dvMap').style.visibility=(on&&REAL.ready)?'hidden':'visible';
+    if(REAL.map)REAL.map.resize();renderDelivery()});
   $('dvBatch').addEventListener('change',()=>{if(!DV)renderDelivery()});
-  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;DV=dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';
+  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';
     const pb=PT.batches.find(x=>x.code===b.code);if(pb){pb.status=1;savePT()}
     dvTimer=setInterval(dvTick,250);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
   $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,250);$('dvPause').textContent='Pause'}});
   $('dvReset').addEventListener('click',()=>{clearInterval(dvTimer);dvTimer=null;if(DV){const pb=PT.batches.find(x=>x.code===DV.b.code);if(pb&&pb.status<3){pb.status=0;savePT()}}DV=null;$('dvRec').innerHTML='<p class="muted">No deliveries yet.</p>';$('dvPause').disabled=true;renderDelivery()});
+}
+
+
+/* ---------- real Hyderabad map: MapLibre + OpenStreetMap 3D buildings + OSRM road routing ---------- */
+const REAL={want:true,ready:false,failed:false,map:null,plans:{},pending:{}};
+const TRAFFIC={normal:1.5,peak:2.3}; // OSRM gives free-flow car times; city traffic multiplier (assumption)
+function loadCss(href){const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l)}
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+function realFail(why){REAL.failed=true;REAL.ready=false;$('dvRealMap').hidden=true;$('dvMap').style.visibility='visible';
+  $('dvMode').textContent=`Real map unavailable here (${why}); showing the 3D schematic. The real map works on the hosted GitHub Pages site with internet.`;renderDelivery()}
+async function initRealMap(){
+  if(REAL.map||REAL.failed)return;
+  $('dvMode').textContent='Loading the real Hyderabad map…';
+  try{if(!window.maplibregl){loadCss('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css');
+      await Promise.race([loadScript('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'),new Promise((_,no)=>setTimeout(()=>no('timeout'),7000))])}}
+  catch(e){return realFail('map library blocked or offline')}
+  if(!window.maplibregl)return realFail('map library missing');
+  const P=DV_PLACES.point;let loaded=false;
+  try{
+    $('dvRealMap').hidden=false;
+    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13.3,pitch:62,bearing:-28,antialias:true,attributionControl:{compact:true}});
+    REAL.map=m;
+    setTimeout(()=>{if(!loaded)realFail('map tiles blocked or offline')},9000);
+    m.on('load',()=>{loaded=true;
+      const empty={type:'FeatureCollection',features:[]};
+      for(const id of ['zp-plan','zp-done','zp-places','zp-labels','zp-veh','zp-vehpt'])m.addSource(id,{type:'geojson',data:empty});
+      m.addLayer({id:'zp-plan',type:'line',source:'zp-plan',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f2b705','line-width':6,'line-dasharray':[1.4,1.1],'line-opacity':.95}});
+      m.addLayer({id:'zp-done',type:'line',source:'zp-done',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1d8a4c','line-width':7}});
+      m.addLayer({id:'zp-places',type:'fill-extrusion',source:'zp-places',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.95}});
+      m.addLayer({id:'zp-vehpt',type:'circle',source:'zp-vehpt',paint:{'circle-radius':22,'circle-color':'#f2b705','circle-opacity':.25,'circle-stroke-color':'#f2b705','circle-stroke-width':2}});
+      m.addLayer({id:'zp-veh',type:'fill-extrusion',source:'zp-veh',paint:{'fill-extrusion-color':'#ffcf33','fill-extrusion-height':38,'fill-extrusion-base':4,'fill-extrusion-opacity':1}});
+      m.addLayer({id:'zp-labels',type:'symbol',source:'zp-labels',layout:{'text-field':['get','label'],'text-font':['Noto Sans Bold'],'text-size':13,'text-offset':[0,-2.2],'text-anchor':'bottom','text-allow-overlap':true},paint:{'text-color':'#13221a','text-halo-color':'#ffffff','text-halo-width':2}});
+      REAL.ready=true;$('dvMap').style.visibility='hidden';
+      $('dvMode').textContent='Real map: © OpenStreetMap contributors · OpenFreeMap tiles · routes by OSRM';
+      renderDelivery()});
+    m.on('error',e=>{if(!loaded&&e&&e.error&&/fetch|Failed|NetworkError/i.test(String(e.error.message||'')))realFail('tiles could not load')});
+  }catch(e){realFail('map could not start')}
+}
+const hexPoly=(lon,lat,r)=>{const out=[];for(let i=0;i<=6;i++){const a=i/6*2*Math.PI;out.push([lon+r*Math.cos(a)/(111320*Math.cos(lat*Math.PI/180)),lat+r*Math.sin(a)/110570])}return[out]};
+function vehPoly(lon,lat,heading){const L=70,Wd=34,c=Math.cos(heading),s_=Math.sin(heading),mx=111320*Math.cos(lat*Math.PI/180),my=110570;
+  return[[[-L/2,-Wd/2],[L/2,-Wd/2],[L/2,Wd/2],[-L/2,Wd/2],[-L/2,-Wd/2]].map(([x,y])=>[lon+(x*s_+y*c)/mx,lat+(x*c-y*s_)/my])]}
+async function osrm(path){const r=await fetch(`https://router.project-osrm.org/${path}`);if(!r.ok)throw new Error('osrm '+r.status);const j=await r.json();if(j.code!=='Ok')throw new Error(j.code);return j}
+async function realPlan(b){
+  const key=b.code+'|'+S.peak;if(REAL.plans[key])return REAL.plans[key];if(REAL.pending[key])return REAL.pending[key];
+  const job=(async()=>{
+    const P=DV_PLACES.point,free=DV_PLACES.vehicles.filter(v=>!v.busy),fits=free.filter(v=>v.cap>=b.kg),V=fits.length?fits:free,H=DV_PLACES.homes;
+    const pts=[P,...H,...V],coord=pts.map(p=>`${p.lon},${p.lat}`).join(';');
+    const T=await osrm(`table/v1/driving/${coord}?annotations=duration,distance`),f=S.peak?TRAFFIC.peak:TRAFFIC.normal;
+    const idx=p=>pts.indexOf(p),dur=(a,c)=>T.durations[idx(a)][idx(c)]/60*f,dis=(a,c)=>T.distances[idx(a)][idx(c)]/1000;
+    const near=k=>H.filter(h=>h.kind===k).sort((x,z)=>dur(P,x)-dur(P,z))[0],HH=[near('Old-age home'),near('Orphanage')],opts=[];
+    for(const v of V)for(const order of [[HH[0],HH[1]],[HH[1],HH[0]]]){const t=dur(v,P)+dur(P,order[0])+dur(order[0],order[1])+DV_LOAD+2*DV_DROP;
+      opts.push({v,order,t,km:dis(v,P)+dis(P,order[0])+dis(order[0],order[1]),jam:false})}
+    opts.sort((x,z)=>x.t-z.t);const best=opts[0],crow=V.slice().sort((x,z)=>dvKm(x,P)-dvKm(z,P))[0];
+    const naive=opts.find(o=>o.v===crow&&o.order[0].kind==='Old-age home')||opts[opts.length-1];
+    const stops=[best.v,P,...best.order],legs=[];
+    for(let i=0;i<3;i++){const a=stops[i],c=stops[i+1],R=await osrm(`route/v1/driving/${a.lon},${a.lat};${c.lon},${c.lat}?overview=full&geometries=geojson`);
+      legs.push({coords:R.routes[0].geometry.coordinates,min:R.routes[0].duration/60*f,km:R.routes[0].distance/1000})}
+    // timeline
+    let left=b.kg;const drops=best.order.map((h,i)=>{const give=i===1?Math.round(left*10)/10:Math.min(h.cap,Math.round(b.kg/2*10)/10);left-=give;return{h,kg:give}});
+    const ev=[],L=[];let t=0;
+    ev.push({t:0,txt:`${best.v.id} (${best.v.type}) assigned: fastest of ${opts.length} options on real roads`,at:best.v});
+    L.push({t0:0,t1:legs[0].min,coords:legs[0].coords});t+=legs[0].min;ev.push({t,txt:`Arrived at ${P.name} · ${fmt(legs[0].km,1)} km by road`,at:P});
+    t+=DV_LOAD;ev.push({t,txt:`Loaded ${fmt(b.kg,1)} kg (${b.code}), sealed boxes checked`,at:P});
+    best.order.forEach((h,i)=>{const g=legs[i+1];L.push({t0:t,t1:t+g.min,coords:g.coords});t+=g.min;ev.push({t,txt:`Arrived at ${h.name.replace(' (sample)','')} · ${fmt(g.km,1)} km`,at:h});
+      t+=DV_DROP;ev.push({t,txt:`Handed over ${fmt(drops[i].kg,1)} kg ≈ ${fmt(drops[i].kg/D.cfg.kgMeal)} meals, receipt signed`,at:h,drop:drops[i]})});
+    const plan={real:true,b,veh:best.v,drops,ev,legs:L,route:stops,total:t,t:0,startLeft:leftMin(b),receipts:[],O:{opts,best,naive}};
+    REAL.plans[key]=plan;delete REAL.pending[key];return plan})();
+  REAL.pending[key]=job;
+  job.catch(()=>{delete REAL.pending[key];REAL.routeFail=true;$('dvMode').textContent='Real map loaded, but the routing service is unreachable; using the schematic road network for times.'});
+  return job;
+}
+function realPos(plan){ // [lon,lat,heading] along the real road geometry at plan.t
+  const L=plan.legs.find(l=>plan.t>=l.t0&&plan.t<=l.t1)||(plan.t>=plan.total?plan.legs[plan.legs.length-1]:plan.legs[0]);
+  const C=L.coords,d=[0];for(let i=1;i<C.length;i++)d.push(d[i-1]+Math.hypot((C[i][0]-C[i-1][0])*Math.cos(C[i][1]*Math.PI/180),C[i][1]-C[i-1][1]));
+  const f=Math.min(Math.max((plan.t-L.t0)/Math.max(L.t1-L.t0,1e-6),0),1),want=f*d[d.length-1];
+  let i=1;while(i<C.length-1&&d[i]<want)i++;const seg=d[i]-d[i-1],u=seg?(want-d[i-1])/seg:0;
+  const lon=C[i-1][0]+(C[i][0]-C[i-1][0])*u,lat=C[i-1][1]+(C[i][1]-C[i-1][1])*u;
+  const hd=Math.atan2((C[i][0]-C[i-1][0])*Math.cos(lat*Math.PI/180),C[i][1]-C[i-1][1]);
+  return{lon,lat,hd,done:C.slice(0,i).concat([[lon,lat]]),li:plan.legs.indexOf(L)}
+}
+function drawReal(plan){
+  const m=REAL.map;if(!m||!REAL.ready)return;
+  const P=DV_PLACES.point,feats=[],labs=[];
+  feats.push({type:'Feature',properties:{color:'#1d8a4c',h:160},geometry:{type:'Polygon',coordinates:hexPoly(P.lon,P.lat,70)}});
+  labs.push({type:'Feature',properties:{label:`${PT.college||'MGIT'} Food Point`},geometry:{type:'Point',coordinates:[P.lon,P.lat]}});
+  for(const h of DV_PLACES.homes){const on=plan&&plan.drops.some(d=>d.h===h),got=DV&&DV.receipts.find(r=>r.h===h);
+    feats.push({type:'Feature',properties:{color:on?'#2563c9':'#9fb6dd',h:on?120:50},geometry:{type:'Polygon',coordinates:hexPoly(h.lon,h.lat,55)}});
+    if(on)labs.push({type:'Feature',properties:{label:`${h.kind}${got?' ✓ '+fmt(got.kg,1)+' kg':''}`},geometry:{type:'Point',coordinates:[h.lon,h.lat]}})}
+  for(const v of DV_PLACES.vehicles){if(plan&&v===plan.veh)continue;feats.push({type:'Feature',properties:{color:v.busy?'#9aa3ad':'#e0a800',h:30},geometry:{type:'Polygon',coordinates:hexPoly(v.lon,v.lat,30)}})}
+  m.getSource('zp-places').setData({type:'FeatureCollection',features:feats});
+  const ln=c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
+  if(plan&&plan.real){
+    m.getSource('zp-plan').setData({type:'FeatureCollection',features:plan.legs.map(l=>ln(l.coords))});
+    const cur=DV&&DV.real?realPos(DV):{lon:plan.veh.lon,lat:plan.veh.lat,hd:0,done:[],li:-1};
+    const doneF=DV&&DV.real?DV.legs.map((l,i)=>i<cur.li||DV.t>=l.t1?ln(l.coords):i===cur.li?ln(cur.done):null).filter(Boolean):[];
+    m.getSource('zp-done').setData({type:'FeatureCollection',features:doneF.filter(f=>f.geometry.coordinates.length>1)});
+    m.getSource('zp-veh').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:vehPoly(cur.lon,cur.lat,cur.hd)}}]});
+    m.getSource('zp-vehpt').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}}]});
+    labs.push({type:'Feature',properties:{label:plan.veh.id},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}});
+    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:15.2,pitch:65,bearing:cur.hd*180/Math.PI,duration:240,easing:x=>x});
+    else if(!DV&&!REAL.fitted){REAL.fitted=true;const all=plan.legs.flatMap(l=>l.coords);const lo=all.map(c=>c[0]),la=all.map(c=>c[1]);
+      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:70,pitch:60,bearing:-28,duration:900})}
+    const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`;
+  }else{m.getSource('zp-plan').setData({type:'FeatureCollection',features:[]});m.getSource('zp-done').setData({type:'FeatureCollection',features:[]})}
+  m.getSource('zp-labels').setData({type:'FeatureCollection',features:labs});
 }
 
 /* ---------- evidence ---------- */
