@@ -359,6 +359,36 @@ elif page == "🏫 Food & Distribution Point":
         if plan["compost"]:
             st.info("Compost (too late to deliver safely): " + ", ".join(plan["compost"]))
 
+    st.subheader("🚐 Live food delivery: beat the golden window")
+    st.caption("The nearest free vehicle picks up at the food point and delivers to the nearest old-age home "
+               "and orphanage before the food's safe time runs out.")
+    mine = [b for b in batches if b["college"] == "MGIT" and b["status"] == "Packed"]
+    if mine:
+        pick = st.selectbox("Batch to deliver", [b["code"] for b in mine])
+        if st.button("Request pickup"):
+            b = next(x for x in mine if x["code"] == pick)
+            trip = DS.dispatch_trip(as_batch(b))
+            now = datetime.now()
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Vehicle", trip["vehicle"])
+            m2.metric("Trip time", f"{trip['total_min']} min")
+            m3.metric("Golden window to spare", f"{trip['golden_window_margin_min']} min",
+                      delta="on time" if trip["on_time"] else "too late", delta_color="normal" if trip["on_time"] else "inverse")
+            st.dataframe(pd.DataFrame([{"Time": f"{now + timedelta(minutes=t):%I:%M %p}", "Step": txt} for t, txt in trip["timeline"]]),
+                         hide_index=True, use_container_width=True)
+            b["status"] = "Picked up"
+            vmap = pd.DataFrame([{"lat": v["lat"], "lon": v["lon"], "who": v["id"], "kind": "Vehicle"} for v in C.DELIVERY_VEHICLES] +
+                                [{"lat": h["lat"], "lon": h["lon"], "who": h["name"], "kind": h["kind"]} for h in C.NEARBY_HOMES] +
+                                [{"lat": DS._college("MGIT")["lat"], "lon": DS._college("MGIT")["lon"], "who": f"{college} Food Point", "kind": "Food point"}])
+            fn = px.scatter_map if hasattr(px, "scatter_map") else px.scatter_mapbox
+            style = {"map_style": "open-street-map"} if hasattr(px, "scatter_map") else {"mapbox_style": "open-street-map"}
+            vf = fn(vmap, lat="lat", lon="lon", color="kind", hover_name="who", zoom=12, height=380, **style)
+            vf.update_traces(marker={"size": 14})
+            vf.update_layout(margin=dict(l=0, r=0, t=0, b=0), legend_title="")
+            st.plotly_chart(vf, use_container_width=True)
+    else:
+        st.info("Pack an MGIT batch above to request a pickup.")
+
     pts = ([{"lat": c["lat"], "lon": c["lon"], "who": c["name"], "kind": "College"} for c in C.PARTNER_COLLEGES] +
            [{"lat": C.TRANSFER_STATION["lat"], "lon": C.TRANSFER_STATION["lon"], "who": C.TRANSFER_STATION["name"], "kind": "Transfer station"}] +
            [{"lat": r["lat"], "lon": r["lon"], "who": r["name"], "kind": "NGO / home"} for r in C.RECIPIENTS])

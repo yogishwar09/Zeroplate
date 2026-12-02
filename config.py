@@ -124,3 +124,16 @@ RECIPIENTS = [
     {"name": "Children's home (sample), Uppal", "lat": 17.4058, "lon": 78.5591, "capacity_kg": 25},
     {"name": "Food bank (sample), Kukatpally", "lat": 17.4948, "lon": 78.3996, "capacity_kg": 60},
 ]
+
+# Live food delivery: vehicles and homes near the campus (SAMPLES; replace with real ones)
+DELIVERY_VEHICLES = [
+    {"id": "ZP-V1", "type": "Electric auto", "lat": 17.4330, "lon": 78.3400, "capacity_kg": 60, "busy": False},
+    {"id": "ZP-V2", "type": "Mini van", "lat": 17.3780, "lon": 78.3820, "capacity_kg": 150, "busy": False},
+    {"id": "ZP-V3", "type": "Electric auto", "lat": 17.4450, "lon": 78.3700, "capacity_kg": 60, "busy": True},
+]
+NEARBY_HOMES = [
+    {"name": "Old-age home (sample), Narsingi", "kind": "Old-age home", "lat": 17.3870, "lon": 78.3570, "capacity_kg": 25},
+    {"name": "Orphanage (sample), Kokapet", "kind": "Orphanage", "lat": 17.3990, "lon": 78.3380, "capacity_kg": 20},
+    {"name": "Old-age home (sample), Manikonda", "kind": "Old-age home", "lat": 17.4040, "lon": 78.3860, "capacity_kg": 30},
+    {"name": "Orphanage (sample), Bandlaguda", "kind": "Orphanage", "lat": 17.3650, "lon": 78.3990, "capacity_kg": 25},
+]
