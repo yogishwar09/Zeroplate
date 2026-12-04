@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroPlate platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an operations console a real food-service company would run: calm, dense, numbers first.
+   IDEA: the mess kitchen's control room: forecast board, cooking ticket, dispatch desk, audit report.
+   PICTURE: each view leads with its live working chart: forecast ranges, live service curve, dispatch map.
+   COLOUR and TYPE: banana-leaf green shell, turmeric highlights, chili for waste and risk; Archivo 800 + Inter.
+   LAYOUT: left rail navigation above 900px, scrolling tab row below; view header, KPI row, main chart, detail. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0e1511);--ink:light-dark(#13221a,#e7efe9);--mute:light-dark(#5a6b60,#9cb0a2);
+ --leaf:light-dark(#1d6a3c,#2f8a55);--rail:light-dark(#123f25,#0a1f13);--railInk:#e9f5ed;
+ --tur:light-dark(#e9ad00,#f2b705);--chili:light-dark(#cc3a24,#ff6b52);--sky:light-dark(#2563c9,#6ea2ff);
+ --card:light-dark(#f4f8f5,#152019);--line:light-dark(#dce6df,#283a2e);--grey:light-dark(#b7c3bb,#4d5e52);
+ --good:light-dark(#1d6a3c,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+aside{background:var(--rail);color:var(--railInk);padding:24px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:20px}
+.logo{font:800 26px Archivo,sans-serif;display:flex;align-items:center;gap:10px}
+.logo svg{flex:none}
+aside nav{display:grid;gap:4px}
+aside nav a,.tabs a{color:inherit;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;gap:10px}
+aside nav a:hover{background:rgba(255,255,255,.07)}
+aside nav a[aria-current=page]{background:var(--tur);color:#1b1500}
+.railfoot{margin-top:auto;font-size:13px;opacity:.75;line-height:1.5}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd08f;margin-right:6px}
+.tabs{display:none;background:var(--rail);color:var(--railInk);padding:10px 12px;gap:4px;overflow-x:auto;position:sticky;top:0;z-index:5}
+.tabs a{flex:none;font-size:14px}.tabs a[aria-current=page]{background:var(--tur);color:#1b1500}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{display:none}.tabs{display:flex}}
+main{padding:clamp(20px,3.5vw,44px) max(4vw,16px);max-width:1280px;width:100%}
+.vh{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.vh h1{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+.vh p{margin:6px 0 0;color:var(--mute);max-width:68ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:800 clamp(22px,2.8vw,30px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi em{font-style:normal;font-size:13px;font-weight:600}
+.up{color:var(--good)}.down{color:var(--chili)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h3{font-size:17px;margin:0 0 4px}
+.panel .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.g2e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.side{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.g2,.side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.g2e{grid-template-columns:minmax(0,1fr)}}
+.stack-gap{display:grid;gap:18px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+select,input[type=date],input[type=number]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:500 15px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+input[type=range]{width:100%;accent-color:var(--leaf);min-height:44px}
+.btn{background:var(--leaf);color:#fff;border:0;border-radius:12px;padding:11px 18px;font:700 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--tur);outline-offset:2px}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.s{min-height:220px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.p-good{background:light-dark(#dff3e6,#173a25);color:var(--good)}
+.p-warn{background:light-dark(#fff1c7,#3a3010);color:light-dark(#8a6400,#f2c94c)}
+.p-bad{background:light-dark(#fde3de,#3d1b16);color:var(--chili)}
+.p-info{background:light-dark(#e1ebfb,#18263f);color:var(--sky)}
+.hbar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;gap:10px;align-items:center;margin:7px 0;font-size:14.5px}
+.hbar .t{height:12px;border-radius:6px;background:var(--chili)}
+.hbar .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wf{display:grid;gap:6px}
+.wf .r{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14.5px}
+.wf .track{position:relative;height:20px}
+.wf .seg{position:absolute;top:0;height:20px;border-radius:5px}
+.feed{display:grid;gap:10px}
+.feed div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:14.5px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.week div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.week b{display:block;font:800 20px Archivo,sans-serif}
+.week small{display:block;color:var(--mute);font-size:13px}
+.week .bar{height:6px;border-radius:3px;background:var(--leaf);margin:8px auto 0}
+@media(max-width:600px){.week{grid-template-columns:repeat(4,minmax(0,1fr))}.hbar,.wf .r{grid-template-columns:minmax(0,110px) minmax(0,1fr) 60px}}
+.decision{border-left:5px solid var(--tur);background:light-dark(#fff8df,#29230f);padding:14px 16px;border-radius:10px;font-size:15.5px}
+.decision b.big{font:800 22px Archivo,sans-serif;display:block;margin-bottom:4px}
+.pipe{display:flex;gap:6px;flex-wrap:wrap}
+.pipe span{font-size:12.5px;padding:3px 8px;border-radius:999px;background:var(--line);color:var(--mute);white-space:nowrap}
+.pipe span.on{background:var(--leaf);color:#fff}
+.timer{font:800 18px Archivo,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.arch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
+.arch div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;position:relative}
+.arch b{display:block;font-family:Archivo,sans-serif;margin-bottom:4px}
+.arch div:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:42%;color:var(--mute);font-weight:700}
+@media(max-width:900px){.arch{grid-template-columns:minmax(0,1fr)}.arch div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-16px}}
+.menu7{display:grid;grid-template-columns:90px repeat(7,minmax(0,1fr));gap:6px;font-size:13.5px}
+.menu7 div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;line-height:1.3}
+.menu7 .h{background:transparent;border:0;font-weight:700;color:var(--mute);padding:4px}
+.menu7 .fixed{border-color:var(--tur)}
+pre.report{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;font:14.5px/1.6 Inter,sans-serif;margin:0}
+.muted{color:var(--mute);font-size:14px}
+.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:800px){.ev{grid-template-columns:minmax(0,1fr)}}
+.ev article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ev h4{font:700 16px Archivo,sans-serif;margin:0 0 6px}
+.ev p{margin:0 0 8px;font-size:15px}
+.ev .use{font-size:14px;color:var(--mute);border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+.ev a,.src a{color:var(--sky);font-size:13.5px;overflow-wrap:anywhere}
+.steps{margin:0;padding-left:20px}.steps li{margin:6px 0}
+.phone2{max-width:330px;margin:0 auto;background:#0f1712;border-radius:34px;padding:14px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.phone2 .scr{background:var(--bg);border-radius:24px;padding:16px;min-height:520px}
+.phone2 h4{font:800 18px Archivo,sans-serif;margin:0 0 4px}
+.mealrow{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+.mealrow b{display:block;font-size:15px}.mealrow small{color:var(--mute);font-size:13px;display:block;margin-bottom:8px}
+.yn{display:flex;gap:8px}.yn button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.yn button.on{background:var(--leaf);color:#fff;border-color:var(--leaf)}.yn button.off.on{background:var(--chili);border-color:var(--chili)}
+.stars button{font-size:24px;background:none;border:0;cursor:pointer;color:var(--grey);min-width:40px;min-height:44px}.stars button.on{color:var(--tur)}
+.cmp td,.cmp th{font-size:14px}.cmp td.y{color:var(--good);font-weight:700}.cmp td.n{color:var(--chili)}.cmp td.p{color:light-dark(#8a6400,#f2c94c)}
+.cmp th.zp,.cmp td.zp{background:light-dark(#e8f4ec,#163021)}
+textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+.note2{background:light-dark(#eef4fb,#18263f);border-left:4px solid var(--sky);padding:10px 12px;border-radius:8px;font-size:14px;margin-top:10px}
+.shelf td{vertical-align:middle}
+.lbl{font:700 12.5px ui-monospace,monospace;background:var(--card);border:1px dashed var(--grey);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.route span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px;white-space:nowrap}
+.route i{font-style:normal;color:var(--mute)}
+.ptname{font:800 clamp(22px,3vw,30px) Archivo,sans-serif;color:var(--leaf)}
+.check label{display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0}
+.check input{width:20px;height:20px;accent-color:var(--leaf)}
+.zpm{display:flex;flex-direction:column;align-items:center;cursor:default;z-index:2}
+.zpm.veh{z-index:5}
+.zpm .card{display:flex;gap:8px;align-items:center;background:#fff;border:2.5px solid var(--c);border-radius:12px;padding:7px 12px;box-shadow:0 6px 18px rgba(0,0,0,.28);white-space:nowrap;color:#13221a;font:14px/1.2 Inter,system-ui,sans-serif}
+.zpm .card b{display:block;font-weight:800;font-size:15px}.zpm .card small{display:block;color:#4d5d55;font-size:12px;margin-top:1px}
+.zpm .ic{font-size:24px;line-height:1}
+.zpm .stem{width:3px;height:18px;background:var(--c)}
+.zpm .dot{width:16px;height:16px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c),0 2px 6px rgba(0,0,0,.4)}
+.zpm.dim{opacity:.8;transform:scale(.85);transform-origin:bottom center}
+.zpm.veh .card{background:#fff7d6}
+.dvwide{margin-bottom:18px}
+.gw{border-radius:16px;padding:16px 18px;color:#fff;background:var(--leaf)}
+.gw.amber{background:#b7791f}.gw.red{background:var(--chili)}
+.gw b{display:block;font:800 clamp(30px,4vw,44px)/1.05 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.gw span{font-size:14px;opacity:.92}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:70px 22px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;font-size:14.5px;color:var(--mute)}
+.tl li i{width:14px;height:14px;border-radius:50%;border:2px solid var(--grey);margin-top:3px;font-style:normal}
+.tl li.done{color:var(--ink)}.tl li.done i{background:var(--leaf);border-color:var(--leaf)}
+.tl li.now{color:var(--ink);font-weight:700}.tl li.now i{background:var(--tur);border-color:var(--tur)}
+.tl time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.veh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;font-size:14px}
+.veh .pill{align-self:start;justify-self:end}
+.veh.pick{border-color:var(--leaf);background:light-dark(#e8f4ec,#163021)}
+section[hidden]{display:none}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13.5px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs"></div>
+<div class="app">
+<aside>
+  <div class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#f2b705" stroke-width="3"/><circle cx="15" cy="15" r="7" fill="#5fd08f"/></svg>ZeroPlate</div>
+  <nav id="rail"></nav>
+  <div class="railfoot"><span class="dot"></span>Forecast engine online<br>Random Forest · 2 models<br>Demo site: campus canteen<br>Data: synthetic, calibrated to published studies</div>
+</aside>
+<main>
+
+<!-- COMMAND CENTRE -->
+<section id="v-command">
+  <div class="vh"><div><h1>Command centre</h1><p>Today's operation at a glance: what's coming, what's at risk, and what ZeroPlate has already saved.</p></div></div>
+  <a href="#point" class="panel" id="ptBanner" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;text-decoration:none;color:inherit;margin-bottom:18px;border-left:6px solid var(--leaf)"><span><b style="font:800 20px Archivo,sans-serif" id="ptBannerT">MGIT Food &amp; Distribution Point</b><br><span class="muted" id="ptBannerS">Packed good food ready for NGOs and old-age homes</span></span><span style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">Open the food point →</span></span></a>
+  <div class="kpis" id="cKpis"></div>
+  <div class="g2">
+    <div class="panel"><h3>Next 7 days: forecast turnout and food to cook</h3><p class="sub">Uses the planned menu. Taller bar means more food needed.</p><div class="week" id="week"></div>
+      <h3 style="margin-top:22px">Coming up on the real calendar</h3><p class="sub" id="calSub">Telangana holiday list · Hyderabad climate</p><div class="scroll"><table id="calTable"></table></div>
+      <h3 style="margin-top:22px">Waste before and after ZeroPlate</h3><p class="sub">Held-out test, <span id="testP"></span></p><div class="fig s"><svg id="cmpChart" role="img" aria-label="Daily food wasted, usual method versus ZeroPlate"></svg></div>
+      <div class="legend"><span><i style="background:var(--chili)"></i>Usual method</span><span><i style="background:var(--leaf)"></i>ZeroPlate</span></div>
+    </div>
+    <div class="panel"><h3>Alerts and actions</h3><p class="sub">Generated from the forecast, live service and dispatch</p><div class="feed" id="feed"></div></div>
+  </div>
+  <div class="panel" style="margin-top:18px"><h3>How the platform works</h3><p class="sub">From raw signals to decisions in the kitchen and at the NGO</p>
+    <div class="arch">
+      <div><b>Signals</b>Mess attendance, menu, academic calendar, weather, campus events, leftover weights</div>
+      <div><b>Feature pipeline</b>Calendar flags, learned dish popularity, menu pairing effects, run-out correction</div>
+      <div><b>Forecast models</b>Random Forest for kg per dish and turnout per meal, with error ranges from backtests</div>
+      <div><b>Optimiser</b>Newsvendor model picks the cook quantity that minimises waste cost plus hunger cost</div>
+      <div><b>Actions</b>Kitchen sheet, live batch decisions, NGO dispatch with safety timer, ESG reporting</div>
+    </div>
+  </div>
+</section>
+
+<!-- FORECAST & OPTIMISE -->
+<section id="v-forecast" hidden>
+  <div class="vh"><div><h1>Forecast &amp; optimise</h1><p>Plan tomorrow's cooking. Every dish gets a forecast range, a cost-optimal quantity, and the risk of waste or running out.</p></div></div>
+  <div class="side">
+    <div class="panel">
+      <h3>Conditions</h3>
+      <label for="date">Date</label><input type="date" id="date">
+      <label>What's happening</label>
+      <div class="chips" id="flags">
+        <button class="chip" data-f="ex" aria-pressed="false">Exam week</button>
+        <button class="chip" data-f="ho" aria-pressed="false">Holiday</button>
+        <button class="chip" data-f="ev" aria-pressed="false">Fest / event</button>
+        <button class="chip" data-f="rn" aria-pressed="false">Rain</button>
+      </div>
+      <p class="note2" id="calNote" style="margin-top:12px"></p>
+      <label>Weather</label>
+      <div class="chips" id="temps"><button class="chip" data-t="cool" aria-pressed="false">Cool</button><button class="chip" data-t="mild" aria-pressed="true">Mild</button><button class="chip" data-t="hot" aria-pressed="false">Hot</button></div>
+      <h3 style="margin-top:20px">Menu</h3>
+      <p class="muted" style="margin:6px 0 0" id="fixedMenu"></p>
+      <label for="m-Lunch">Lunch curry of the day</label><select id="m-Lunch"></select>
+      <label for="m-Dinner">Dinner curry of the day</label><select id="m-Dinner"></select>
+      <h3 style="margin-top:20px">Optimiser</h3>
+      <label for="cu">Cost of a student going hungry: <span id="cuv"></span> per kg short</label>
+      <input type="range" id="cu" min="60" max="900" step="30">
+      <p class="muted" id="crTxt" style="margin:0"></p>
+    </div>
+    <div class="stack-gap">
+      <div class="kpis" id="fKpis" style="margin:0"></div>
+      <p class="note2" id="rsvpNote" style="margin:0"></p>
+      <div class="panel">
+        <h3>Item-by-item cooking plan</h3><p class="sub">Quantities in plates as served. Bars show the 80% forecast range. Dark tick is the optimal quantity, grey tick is what the kitchen cooks today.</p>
+        <div class="scroll"><table id="planTable"></table></div>
+        <p style="margin:14px 0 0"><button class="btn alt" id="copyPlan">Copy kitchen sheet</button> <span class="muted" id="copyMsg"></span></p>
+      </div>
+      <div class="panel">
+        <div class="vh" style="margin:0 0 6px"><div><h3>Why this turnout? Explainable forecast</h3><p class="sub" style="margin:0">How each condition moves the predicted headcount from a normal weekday</p></div>
+          <div class="chips" id="wfMeal"><button class="chip" data-m="Breakfast" aria-pressed="false">Breakfast</button><button class="chip" data-m="Lunch" aria-pressed="true">Lunch</button><button class="chip" data-m="Dinner" aria-pressed="false">Dinner</button></div></div>
+        <div class="wf" id="wf"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE SERVICE -->
+<section id="v-live" hidden>
+  <div class="vh"><div><h1>Live service control</h1><p>Cook in two batches. ZeroPlate watches plates served in real time and decides whether the second batch is needed and how big it should be.</p></div></div>
+  <div class="side">
+    <div class="panel">
+      <h3>Simulation</h3>
+      <label for="lvMeal">Meal</label><select id="lvMeal"><option>Breakfast</option><option selected>Lunch</option><option>Dinner</option></select>
+      <label>What actually happens</label>
+      <div class="chips" id="scen"><button class="chip" data-s="normal" aria-pressed="true">As forecast</button><button class="chip" data-s="low" aria-pressed="false">Low turnout</button><button class="chip" data-s="rush" aria-pressed="false">Rush</button></div>
+      <p class="muted">The forecast doesn't know which scenario you picked. Watch it adapt.</p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lvPlay">Start service</button><button class="btn alt" id="lvReset">Reset</button></p>
+      <p class="muted" id="lvPlanTxt"></p>
+    </div>
+    <div class="stack-gap">
+      <div class="kpis" id="lvKpis" style="margin:0"></div>
+      <div class="panel"><h3 id="lvTitle">Plates served vs forecast</h3><p class="sub">Cumulative kg served. Shaded band is the forecast range; the step line is food cooked so far.</p>
+        <div class="fig"><svg id="lvChart" role="img" aria-label="Live service chart"></svg></div>
+        <div class="legend"><span><i style="background:var(--leaf)"></i>Served</span><span><i style="background:var(--sky);opacity:.35"></i>Forecast range</span><span><i style="background:var(--tur)"></i>Cooked</span></div>
+      </div>
+      <div id="lvDecision"></div>
+    </div>
+  </div>
+</section>
+
+<!-- DISPATCH -->
+<section id="v-dispatch" hidden>
+  <div class="vh"><div><h1>Surplus dispatch</h1><p>Leftovers are split across NGOs by capacity and distance, each with a pickup ETA and a food-safety countdown from the time the food was cooked.</p></div></div>
+  <div class="side">
+    <form class="panel" id="dForm">
+      <h3>Log surplus</h3>
+      <label for="dMeal">Meal</label><select id="dMeal"></select>
+      <label for="dDish">Dish</label><select id="dDish"></select>
+      <label for="dKg">Fresh leftover (kg)</label><input type="number" id="dKg" min="0" step="0.5" value="62">
+      <label for="dAgo">Cooked how long ago (minutes)</label><input type="number" id="dAgo" min="0" max="240" step="5" value="30">
+      <p class="muted" id="dRule"></p>
+      <button class="btn" type="submit">Dispatch</button>
+    </form>
+    <div class="stack-gap">
+      <div class="kpis" id="dKpis" style="margin:0"></div>
+      <div class="panel"><h3>Dispatch map</h3><p class="sub" id="dMapSub">Campus and partner NGOs</p><div class="fig"><svg id="dMap" role="img" aria-label="Dispatch map"></svg></div></div>
+      <div class="panel"><h3>Active pickups</h3><p class="sub">Statuses advance automatically in this demo, as NGO volunteers would update them from Telegram</p><div class="scroll"><table id="dTable"></table></div>
+        <p style="margin:12px 0 0"><button class="btn alt" id="dClear" type="button">Clear history</button></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODEL -->
+<section id="v-model" hidden>
+  <div class="vh"><div><h1>Model performance</h1><p>Trained on 1 July to 31 October, tested on 21 days in November the model never saw. This is the evidence behind every number on the platform.</p></div></div>
+  <div class="kpis" id="mKpis"></div>
+  <div class="panel"><h3>Daily food demand: actual vs forecast vs what the kitchen cooked</h3><p class="sub">Test period, all dishes combined (kg)</p>
+    <div class="fig"><svg id="btChart" role="img" aria-label="Backtest chart"></svg></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>Actual demand</span><span><i style="background:var(--leaf)"></i>ZeroPlate forecast</span><span><i style="background:var(--chili)"></i>Cooked today</span></div></div>
+  <div class="g2e" style="margin-top:18px">
+    <div class="panel"><h3>What drives demand</h3><p class="sub">Share of the model's decisions, excluding dish size itself</p><div id="fi"></div></div>
+    <div class="panel"><h3>Forecast uncertainty by dish type</h3><p class="sub">Typical error as a share of the forecast; used to size the safety margin</p><div id="sig"></div>
+      <h3 style="margin-top:18px">Production checklist</h3>
+      <table><tbody id="mlops"></tbody></table></div>
+  </div>
+</section>
+
+<!-- MENU -->
+<section id="v-menu" hidden>
+  <div class="vh"><div><h1>Curry planner</h1><p>The curry of the day decides how much curry and roti is left over. The planner picks a week of curries students actually eat, with variety and the Sunday chicken tradition kept.</p></div></div>
+  <div class="kpis" id="mnKpis"></div>
+  <div class="g2">
+    <div class="panel"><h3>Optimised 7-day curry plan</h3><p class="sub">Yellow border marks the fixed tradition (Sunday chicken curry lunch). Breakfast and the other lunch and dinner items stay the same every day.</p>
+      <div class="scroll"><div class="menu7" id="menu7" style="min-width:640px"></div></div>
+      <label for="gap">Variety: don't repeat a dish within <span id="gapv"></span> days</label><input type="range" id="gap" min="1" max="4" step="1" value="2">
+      <p style="margin:6px 0 0"><button class="btn" id="applyMenu">Use this menu in the forecast</button> <span class="muted" id="applyMsg"></span></p>
+    </div>
+    <div class="panel"><h3>Curry popularity vs waste</h3><p class="sub">Each dot is a curry at lunch or dinner. Bottom right is where you want to be.</p><div class="fig"><svg id="scat" role="img" aria-label="Dish popularity versus waste scatter"></svg></div></div>
+  </div>
+</section>
+
+<!-- DELIVERY -->
+<section id="v-delivery" hidden>
+  <div class="vh"><div><h1>Golden-hour food dispatch</h1><p>Cooked food has a "golden window", just like an ambulance's golden hour. When a batch is packed at the food point, ZeroPlate calls the nearest available vehicle, which picks up and delivers to the nearest old-age home and orphanage before the window closes.</p></div></div>
+    <div class="dvwide">
+      <div class="kpis" style="margin:0 0 14px;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="gw" id="dvGW"><b id="dvLeft">--</b><span>golden window left</span></div>
+        <div class="kpi"><b id="dvEta">--</b><span id="dvEtaL">last delivery</span></div>
+        <div class="kpi"><b id="dvMeals">--</b><span>meals on board</span></div>
+      </div>
+      <div class="panel"><div class="vh" style="margin:0 0 6px;align-items:center"><div><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS" style="margin:0">Real Hyderabad 3D map · scroll to zoom · right-drag to tilt and rotate · homes are samples</p></div>
+          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="true">Follow vehicle</button><button class="chip" type="button" id="dvTilt" aria-pressed="true">3D view</button><button class="chip" type="button" id="dvFit">Show whole route</button></div></div>
+        <div class="fig" style="height:min(80vh,780px);min-height:620px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
+        <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><a class="btn alt" id="dvGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none">Open driver route in Google Maps ↗</a><span class="muted" id="dvMode"></span></p>
+        <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle &amp; planned route</span><span><i style="background:var(--leaf)"></i>Food point &amp; route driven</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span><span><i style="background:#8a96a8"></i>Main road (35 km/h)</span><span><i style="background:var(--chili)"></i>Jammed junction (peak hour)</span></div></div>
+  </div>
+<div class="side">
+    <div class="panel">
+      <h3>1 · Choose a packed batch</h3>
+      <label for="dvBatch">From the food point shelf</label><select id="dvBatch"></select>
+      <p class="muted" id="dvBatchInfo" style="margin:6px 0 0"></p>
+      <h3 style="margin-top:18px">2 · Nearest vehicle</h3>
+      <div id="dvVehicles"></div>
+      <p style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0"><button class="btn" type="button" id="dvGo">Request pickup</button><button class="btn alt" type="button" id="dvPause" disabled>Pause</button><button class="btn alt" type="button" id="dvReset">Reset</button></p>
+      <p class="muted" style="margin:8px 0 0">Demo runs fast: 1 minute of the trip takes a quarter of a second.</p>
+    </div>
+    <div class="stack-gap">
+      <div class="panel"><h3>Route optimiser</h3><p class="sub" id="dvOptS">Every free vehicle and every visiting order is tried on the road network; the fastest safe plan wins.</p>
+        <div class="kpis" id="dvOptK" style="margin:0 0 12px"></div><div class="scroll"><table id="dvOpt"></table></div></div>
+      <div class="g2e">
+        <div class="panel"><h3>Trip timeline</h3><ul class="tl" id="dvTL"></ul></div>
+        <div class="panel"><h3>Delivery receipts</h3><p class="sub">The home confirms what arrived; the record is kept for FSSAI donation logs.</p><div id="dvRec"><p class="muted">No deliveries yet.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- POINT -->
+<section id="v-point" hidden>
+  <div class="vh"><div><p class="muted" style="margin:0">Each campus runs its own collection point</p><div class="ptname" id="ptName"></div>
+    <p>Good leftover food is packed, labelled and checked here, then held for pickup. Delivery partners collect from every partner college, combine loads at a transfer station and deliver to the nearest NGOs and old-age homes, inside the food-safety window.</p></div>
+    <div style="min-width:240px"><label for="ptCollege" style="margin-top:0">This campus</label><input type="text" id="ptCollege" value="MGIT" style="width:100%;font:16px Inter,sans-serif;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></div></div>
+  <div class="kpis" id="ptKpis"></div>
+  <div class="side">
+    <form class="panel" id="ptForm">
+      <h3>Pack a batch</h3>
+      <label for="ptMeal">Meal</label><select id="ptMeal"></select>
+      <label for="ptItem">Item</label><select id="ptItem"></select>
+      <label for="ptKg">Good food packed (kg)</label><input type="number" id="ptKg" min="0.5" step="0.5" value="18">
+      <label for="ptAgo">Cooked how long ago (minutes)</label><input type="number" id="ptAgo" min="0" max="300" step="5" value="40">
+      <label for="ptBox">Packed in</label><select id="ptBox"><option value="240">Insulated hot boxes (safe 4 h from cooking)</option><option value="120">Ordinary covered containers (safe 2 h)</option></select>
+      <div class="check"><label style="margin-top:12px;font-weight:600">Safety checklist</label>
+        <label><input type="checkbox" class="ck">Food is fresh and untouched (not plate leftovers)</label>
+        <label><input type="checkbox" class="ck">Containers sealed and labelled</label>
+        <label><input type="checkbox" class="ck">Kept hot or cool, away from the floor</label>
+        <label><input type="checkbox" class="ck">Smell and look checked by staff</label></div>
+      <p style="margin:12px 0 0"><button class="btn" type="submit">Add to distribution shelf</button></p>
+      <p class="muted" id="ptMsg"></p>
+    </form>
+    <div class="stack-gap">
+      <div class="panel"><h3>Ready for distribution</h3><p class="sub">Every batch has a label and a safe-until time. ZeroPlate picks the route that still reaches people in time.</p><div class="scroll"><table class="shelf" id="ptShelf"></table></div>
+        <p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0"><button class="btn" type="button" id="ptRun">Plan tonight's pickup run</button><button class="btn alt" type="button" id="ptAdvance">Advance statuses</button><button class="btn alt" type="button" id="ptReset">Reset</button></p></div>
+      <div class="panel"><h3>Collection network</h3><p class="sub" id="ptNetSub">Partner colleges → transfer station → NGOs and old-age homes. Locations are approximate; recipients are samples.</p>
+        <div class="fig" style="min-height:380px"><svg id="ptMap" role="img" aria-label="Collection network map"></svg></div>
+        <div class="legend"><span><i style="background:var(--leaf)"></i>Partner college</span><span><i style="background:var(--tur)"></i>Transfer station</span><span><i style="background:var(--sky)"></i>NGO / old-age home</span></div>
+        <div id="ptPlan"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- STUDENTS -->
+<section id="v-students" hidden>
+  <div class="vh"><div><h1>Student app</h1><p>Students tap Eat or Skip for tomorrow and rate today's curry. Pre-booking apps only work if everyone books; ZeroPlate blends whatever share of students respond with the AI forecast, weighting each by how reliable it is.</p></div></div>
+  <div class="side">
+    <div class="phone2" aria-label="Student app preview"><div class="scr">
+      <h4>Tomorrow at the canteen</h4><p class="muted" id="phDate" style="margin:0"></p>
+      <div id="phMeals"></div>
+      <div class="mealrow"><b>Rate today's curry</b><small id="phCurry"></small><div class="stars" id="stars"></div></div>
+      <p class="muted" id="phMsg" style="margin:10px 0 0"></p>
+    </div></div>
+    <div class="stack-gap">
+      <div class="kpis" id="stKpis" style="margin:0"></div>
+      <div class="panel"><h3>Responses so far</h3><p class="sub">Drag to simulate how many students answered and how many said they will eat. Tapping in the phone adds one response.</p>
+        <div id="rsvpCtl"></div>
+        <p style="margin:12px 0 0"><button class="btn" id="rsvpToggle"></button></p></div>
+      <div class="panel"><h3>How the blend works</h3><p class="sub">Each source gets a weight from its uncertainty: the AI's backtest error vs the sampling error of the responses. Only some students who say "eat" actually come, so 92% are counted.</p><div class="scroll"><table id="fuseTable"></table></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- LOGGER -->
+<section id="v-logger" hidden>
+  <div class="vh"><div><h1>Kitchen logger</h1><p>This is how ZeroPlate gets real data from day one: staff log each item in about 10 seconds on a phone, with no scale needed. A vessel's fill level is turned into kilograms. Analyse the logs right here, or copy them into the model.</p></div></div>
+  <div class="side">
+    <form class="panel" id="lgForm">
+      <h3>Log one item</h3>
+      <label for="lgDate">Date</label><input type="date" id="lgDate">
+      <label for="lgMeal">Meal</label><select id="lgMeal"></select>
+      <label for="lgItem">Item</label><select id="lgItem"></select>
+      <label for="lgCooked">Plates prepared</label><input type="number" id="lgCooked" min="0" step="1" value="120">
+      <label>Leftover measured by</label>
+      <div class="chips" id="lgHow"><button type="button" class="chip" data-h="vessel" aria-pressed="true">Vessel level</button><button type="button" class="chip" data-h="kg" aria-pressed="false">Scale (kg)</button></div>
+      <div id="lgVessel"><label for="lgVol">Vessel size</label><select id="lgVol"><option value="5">5 L</option><option value="10" selected>10 L</option><option value="20">20 L</option><option value="40">40 L</option></select>
+        <label>How full is it after service?</label><div class="chips" id="lgFill"><button type="button" class="chip" data-v="0" aria-pressed="false">Empty</button><button type="button" class="chip" data-v=".25" aria-pressed="true">¼</button><button type="button" class="chip" data-v=".5" aria-pressed="false">½</button><button type="button" class="chip" data-v=".75" aria-pressed="false">¾</button><button type="button" class="chip" data-v="1" aria-pressed="false">Full</button></div></div>
+      <div id="lgKgBox" hidden><label for="lgKg">Leftover (kg)</label><input type="number" id="lgKg" min="0" step="0.1" value="2"></div>
+      <label for="lgDay">Type of day</label><select id="lgDay"><option>Normal day</option><option>Weekend</option><option>Exam</option><option>Event</option><option>Holiday</option></select>
+      <p style="margin:14px 0 0"><button class="btn" type="submit">Save log</button></p>
+      <p class="muted" id="lgMsg"></p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0"><button class="btn alt" type="button" id="lgSample">Load sample week</button><button class="btn alt" type="button" id="lgCopy">Copy CSV</button><button class="btn alt" type="button" id="lgClear">Clear</button></p>
+      <label for="lgPaste">Paste logs from a spreadsheet</label><textarea id="lgPaste" placeholder="date,meal,item,plates_cooked,leftover_kg,day_type"></textarea>
+      <p style="margin:8px 0 0"><button class="btn alt" type="button" id="lgImport">Import</button></p>
+    </form>
+    <div class="stack-gap">
+      <div class="kpis" id="lgKpis" style="margin:0"></div>
+      <div class="g2e"><div class="panel"><h3>Leftovers by item</h3><p class="sub">Share of each item that came back</p><div id="lgByItem"></div></div>
+        <div class="panel"><h3>Leftovers by type of day</h3><p class="sub">Average kg left per day</p><div id="lgByDay"></div></div></div>
+      <div class="panel"><h3>Suggested for the next normal day, from your logs</h3><p class="sub">Average plates actually eaten on that type of day, plus 10%. This simple baseline works from the first week; the AI model takes over once a few weeks are logged.</p><div class="scroll"><table id="lgSuggest"></table></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section id="v-why" hidden>
+  <div class="vh"><div><h1>Why ZeroPlate</h1><p>Parts of this problem have been tackled before. Here's what already exists, what each misses for an Indian campus canteen, and what ZeroPlate adds.</p></div></div>
+  <div class="panel"><h3>How ZeroPlate compares</h3><p class="sub">Based on public product descriptions and student projects</p><div class="scroll"><table class="cmp" id="cmp"></table></div></div>
+  <div class="ev" style="margin-top:18px">
+    <article><h4>Smart-bin trackers: Winnow, Leanpath, Orbisk</h4><p>A camera and a scale under the kitchen bin identify and weigh what's thrown away. They're used by hotels and large commercial kitchens.</p><p class="use">They measure waste after it happens, and need hardware plus a subscription. ZeroPlate prevents overproduction before cooking, using a phone and a ₹0 vessel-level log.</p></article>
+    <article><h4>Mess pre-booking apps: Mess Maestro, MessMate, JGU Food Saver</h4><p>Students book or skip meals in advance so the kitchen knows the headcount.</p><p class="use">They only work when nearly everyone books, and they don't fit pay-per-item canteens. ZeroPlate uses RSVPs as one signal, weighted against the AI forecast, so even 25% participation helps.</p></article>
+    <article><h4>Food-rescue networks: Robin Hood Army, Feeding India</h4><p>Volunteers collect surplus food from restaurants and events and deliver it to people in need.</p><p class="use">They act once surplus exists. ZeroPlate makes less surplus, then dispatches the rest automatically with capacity matching and a food-safety timer.</p></article>
+    <article><h4>What only ZeroPlate combines</h4><p>Forecast → cost-optimal quantity → live second-batch control → redistribution → measured impact, built for an Indian menu (Idly to Biryani) and costing nothing beyond the phones staff already carry.</p><p class="use">Every number is explained, the manager can override, and no personal student data is stored.</p></article>
+  </div>
+</section>
+
+<!-- EVIDENCE -->
+<section id="v-evidence" hidden>
+  <div class="vh"><div><h1>Real-world evidence</h1><p>The problem is measured, the fix has worked in a real Indian canteen, and the law already supports donating surplus food. The demo data is calibrated against these studies because this canteen's own waste hasn't been measured yet.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><b>1.05 bn t</b><span>food wasted worldwide in 2022, about 19% of food available to consumers</span><br><em>UNEP Food Waste Index 2024</em></div>
+    <div class="kpi"><b>60–100 kg</b><span>food wasted per hostel mess, every day</span><br><em>IIT Bombay estimate</em></div>
+    <div class="kpi"><b>50%</b><span>less waste in an Indian university canteen after better headcount estimates and other changes</span><br><em>Sustainability, 2022</em></div>
+    <div class="kpi"><b>290 Mt</b><span>wasted by restaurants, canteens and caterers worldwide in 2022</span><br><em>UNEP Food Waste Index 2024</em></div>
+  </div>
+
+  <h2 style="font-size:24px;margin:8px 0 12px">Studies from campuses like ours</h2>
+  <div class="ev">
+    <article><h4>IIT Bombay hostel messes</h4><p>A student investigation estimated each hostel mess wastes 60–100 kg of food a day: 260–432 tonnes a year across 16 hostels. Students' plate waste was larger than the caterers' leftovers.</p>
+      <p class="use">ZeroPlate's canteen is calibrated to this range: about 61 kg on a normal weekday and 108 kg on an average day once weekends and holidays are counted.</p><a href="https://issuu.com/insightiitbombay/docs/18.2/6">Insight, IIT Bombay</a></article>
+    <article><h4>Amrita Vishwa Vidyapeetham, 2025</h4><p>A campus audit found a South Indian mess serving 3,000 meals a day produced about 120 kg of waste a day (40 g per person). About 35% was kitchen-side waste and 65% was left on plates.</p>
+      <p class="use">ZeroPlate targets the kitchen side: overproduction that never reaches a plate. Plate waste needs portion and taste fixes, which is why the curry planner exists.</p><a href="https://webfiles.amrita.edu/2025/10/campus-food-waste-tracking-at-amrita-vishwa-vidyapeetham.pdf">Amrita campus food waste report</a></article>
+    <article><h4>University canteens in India and the UK</h4><p>In an Indian university canteen, waste halved after changes that included a better estimate of how many students needed meals and fewer menu choices (COVID-era changes also played a part). Posters alone cut a UK canteen's waste by 13%. Indian students most often said they wasted food because it didn't taste good.</p>
+      <p class="use">This is the closest real-world result to ZeroPlate: our held-out test shows 49% less waste from forecasting quantities.</p><a href="https://www.mdpi.com/2071-1050/14/9/5486">Sustainability 14(9):5486, 2022</a></article>
+    <article><h4>Forecasting hostel mess waste</h4><p>Researchers studying a university hostel mess in India found food waste changes with time and temperature, and used neural networks to forecast it.</p>
+      <p class="use">That's why ZeroPlate's model uses weekday, holiday, exam, event, rain and temperature features.</p><a href="https://library.kab.ac.ug/Record/doaj-art-5152b220a7cb46829cb2cf02dfe7b737/Description">Seasonal variations in food waste, university hostel mess</a></article>
+    <article><h4>Where food service waste comes from</h4><p>In UK hospitality and food service, about 45% of food waste comes from preparation, 21% from spoilage and 34% from customers' plates.</p>
+      <p class="use">Cooking to forecast cuts preparation and overproduction waste; the leftover dispatch rescues what's still cooked and fresh.</p><a href="https://www.wrap.org.uk/content/overview-waste-hospitality-and-food-service-sector">WRAP</a></article>
+    <article><h4>The global picture</h4><p>UNEP's 2024 index estimates 1.05 billion tonnes of food were wasted in 2022, with food service responsible for 290 million tonnes. It also says India needs more representative food waste measurement.</p>
+      <p class="use">ZeroPlate's kitchen logs produce exactly the measured data UNEP asks for, and the ESG report tracks SDG 12.3.</p><a href="https://www.unep.org/resources/publication/food-waste-index-report-2024">UNEP Food Waste Index Report 2024</a></article>
+  </div>
+
+  <h2 style="font-size:24px;margin:26px 0 12px">Redistribution already works in India</h2>
+  <div class="ev">
+    <article><h4>FSSAI surplus food regulations, 2019</h4><p>The Food Safety and Standards (Recovery and Distribution of Surplus Food) Regulations protect organisations that donate food in good faith. Distribution agencies register with FSSAI and keep records of each donation: donor, date and item.</p>
+      <p class="use">ZeroPlate's dispatch log already captures donor, item, quantity and time, so it doubles as the donation record.</p><a href="https://www.fssai.gov.in/upload/uploadfiles/files/Press_Release_Gazette_Notification_Surplus_Food_06_08_2019.pdf">FSSAI press release</a></article>
+    <article><h4>Save Food Share Food (IFSA)</h4><p>FSSAI's Indian Food Sharing Alliance connects food businesses with trained food recovery agencies.</p>
+      <p class="use">Replace the sample NGOs with registered IFSA agencies near campus.</p><a href="https://sharefood.eatrightindia.gov.in/pdf/Final%20Brochure%20-%20IFSA.pdf">IFSA brochure</a></article>
+    <article><h4>Robin Hood Army</h4><p>A volunteer-run, zero-funds organisation that collects surplus food from restaurants, weddings and events and delivers it to people in need, across hundreds of cities.</p>
+      <p class="use">A ready partner: a campus chapter could take ZeroPlate's Telegram alerts directly.</p><a href="https://robinhoodarmy.com/sites/main/join-us">robinhoodarmy.com</a></article>
+  </div>
+
+  <div class="g2e" style="margin-top:26px">
+    <div class="panel"><h3>How the demo compares with published figures</h3><p class="sub">The canteen's own waste is not measured yet, so the demo data is tuned to match these</p>
+      <div class="scroll"><table><thead><tr><th>Measure</th><th>Published</th><th>ZeroPlate demo</th></tr></thead><tbody id="calib"></tbody></table></div></div>
+    <div class="panel"><h3>Plug in your canteen</h3><p class="sub">Scales the tested savings to your footfall and costs</p>
+      <label for="ftIn">People eating at the canteen per day</label><input type="number" id="ftIn" min="50" step="50" value="800">
+      <label for="cpIn">Cost of cooked food (₹ per kg)</label><input type="number" id="cpIn" min="10" step="5" value="60">
+      <div class="kpis" id="calcOut" style="margin:16px 0 0;grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
+  </div>
+
+  <div class="panel" style="margin-top:18px"><h3>Measure your own canteen in 7 days</h3><p class="sub">Swap the demo data for real numbers before judging, or as the first step of a pilot</p>
+    <ol class="steps">
+      <li>Put a kitchen scale and a clipboard (or this sheet on a phone) by the serving counter.</li>
+      <li>For every item at every meal, write down how much was cooked, as plates or kg.</li>
+      <li>After service, weigh what's left in the vessels: that's overproduction, the waste ZeroPlate fixes.</li>
+      <li>Separately weigh the plate-waste bin once per meal, to see the plate-waste side too.</li>
+      <li>Note the day type: normal, weekend, exam, event or holiday, and whether it rained.</li>
+      <li>After 7 days, paste the sheet into <code>data/mess_history.csv</code> (same columns) and run <code>python model/train.py</code>.</li>
+    </ol>
+    <p style="margin:12px 0 0"><button class="btn alt" id="copyAudit">Copy audit sheet template</button> <span class="muted" id="auditMsg"></span></p></div>
+</section>
+
+<!-- ESG -->
+<section id="v-esg" hidden>
+  <div class="vh"><div><h1>ESG &amp; SDG 12.3 report</h1><p>SDG target 12.3 asks to halve food waste by 2030. This report turns kitchen data into numbers a sustainability office or accreditation review can use.</p></div>
+    <div><button class="btn" id="copyRep">Copy report</button> <span class="muted" id="repMsg"></span></div></div>
+  <div class="kpis" id="eKpis"></div>
+  <div class="g2">
+    <pre class="report" id="report"></pre>
+    <div class="panel"><h3>Progress towards SDG 12.3</h3><p class="sub">Target: 50% less food waste</p><div class="fig s"><svg id="sdg" role="img" aria-label="Progress towards halving food waste"></svg></div>
+      <h3 style="margin-top:16px">Assumptions to verify</h3><table><tbody id="assume"></tbody></table></div>
+  </div>
+</section>
+
+<p class="muted" style="margin-top:32px">Demo on a synthetic 144-day history of a campus canteen (footfall 800), calibrated to published Indian campus food waste studies: see Real-world evidence. NGO names and numbers are samples. Telegram alerts are simulated on this page; the Python version sends real ones.</p>
+</main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(n,d=0)=>Number(n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const VIEWS=[['command','Command centre'],['point','MGIT Food & Distribution'],['delivery','Live food delivery'],['forecast','Forecast & optimise'],['students','Student app'],['logger','Kitchen logger'],['live','Live service'],['dispatch','Surplus dispatch'],['model','Model performance'],['menu','Curry planner'],['evidence','Real-world evidence'],['why','Why ZeroPlate'],['esg','ESG report']];
+const MEALS=['Breakfast','Lunch','Dinner'];
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let D=null;
+const S={ex:0,ho:0,ev:0,rn:0,temp:'mild',cu:150,wfMeal:'Lunch',scen:'normal',gap:2};
+
+/* ---------- maths ---------- */
+const phi=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+function Phi(z){const t=1/(1+.2316419*Math.abs(z)),p=t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));const c=1-phi(z)*p;return z>=0?c:1-c}
+function invPhi(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];
+ const q=Math.min(Math.max(p,1e-6),1-1e-6);if(q<.02425){const r=Math.sqrt(-2*Math.log(q));return(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/((((d[0]*r+d[1])*r+d[2])*r+d[3])*r+1)}
+ if(q>1-.02425){const r=Math.sqrt(-2*Math.log(1-q));return-(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/((((d[0]*r+d[1])*r+d[2])*r+d[3])*r+1)}
+ const r=q-.5,s=r*r;return(((((a[0]*s+a[1])*s+a[2])*s+a[3])*s+a[4])*s+a[5])*r/(((((b[0]*s+b[1])*s+b[2])*s+b[3])*s+b[4])*s+1)}
+const expOver=(Q,mu,sd)=>{const z=(Q-mu)/sd;return sd*(z*Phi(z)+phi(z))};   // E[(Q-D)+]
+const expShort=(Q,mu,sd)=>{const z=(Q-mu)/sd;return sd*(phi(z)-z*(1-Phi(z)))}; // E[(D-Q)+]
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+const randn=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* ---------- forecasting core ---------- */
+function key(f){return `${f.wk}${f.ex}${f.ho}${f.ev}${f.rn}`}
+function dayFlags(dateStr){const d=new Date(dateStr+'T12:00');return{wk:(d.getDay()===0||d.getDay()===6)?1:0,ex:S.ex,ho:S.ho,ev:S.ev,rn:S.rn,temp:S.temp}}
+function menuNow(){return{Lunch:$('m-Lunch').value,Dinner:$('m-Dinner').value}}
+function itemsFor(meal,curry){const it=Object.entries(D.cfg.items[meal]).map(([n,v])=>({n,cat:n.toLowerCase(),plate:v.plate,main:false}));if(D.cfg.curryMeals.includes(meal)&&curry)it.push({n:curry,cat:'curry',plate:D.cfg.curryPlate,main:true});return it}
+function forecast(f,menu,cu){
+  const Co=D.cfg.inr,cr=cu/(cu+Co),z=invPhi(cr),rows=[],heads={};
+  for(const meal of MEALS){
+    const curry=D.cfg.curryMeals.includes(meal)?menu[meal]:null,g=D.grid[`${meal}|${curry||'-'}|${key(f)}|${f.temp}`];
+    const fz=f.rsvp?fuse(meal,g.h):null,k=fz?fz.f/g.h:1;heads[meal]=Math.round(g.h*k);
+    for(const it of itemsFor(meal,curry)){
+      const mu=g.d[it.n]*k,sd=Math.max(mu*(D.sigma[it.cat]||.15),.5),Q=mu+z*sd,U=D.usual[`${meal}|${it.main?'curry':it.n}`];
+      rows.push({meal,dish:it.n,cat:it.cat,main:it.main,plate:it.plate,mu,sd,lo:mu-1.2816*sd,hi:mu+1.2816*sd,Q,U,
+        wQ:expOver(Q,mu,sd),wU:expOver(U,mu,sd),sQ:1-Phi((Q-mu)/sd),sU:1-Phi((U-mu)/sd)});
+    }
+  }
+  return{rows,heads,cr,z};
+}
+function sum(a,f){return a.reduce((s,x)=>s+f(x),0)}
+/* Real Telangana holiday calendar (state government lists for 2026 and 2027) */
+const HOL={'2026-12-24':'Christmas Eve','2026-12-25':'Christmas','2026-12-26':'Day after Christmas','2027-01-01':"New Year's Day",'2027-01-14':'Bhogi','2027-01-15':'Sankranti','2027-01-26':'Republic Day'};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+/* Hyderabad monthly climate normals: typical daily max °C and rainy days */
+const CLIMATE={0:[29,0.6],1:[32,0.6],2:[35,0.9],3:[38,2],4:[39,2.5],5:[34,6.8],6:[31,9.5],7:[30,11.3],8:[31,8.4],9:[31,5.6],10:[29,1.3],11:[28,0.3]};
+const tempBand=t=>t<26?'cool':t>=33?'hot':'mild';
+let WX=null; // live weather by date from Open-Meteo when reachable
+/* Student RSVP: blend partial responses with the AI forecast (inverse-variance weighting) */
+const RSVP={Breakfast:{resp:180,yes:.56},Lunch:{resp:240,yes:.74},Dinner:{resp:210,yes:.70}};
+S.rsvpOn=false;const SHOWUP=.92;
+function fuse(meal,h){
+  const r=RSVP[meal],F=D.cfg.footfall,sdML=Math.max(1.25*D.metrics.headcount_mae,5);
+  if(!r||r.resp<15)return{h,e:null,f:h,w:0};
+  const p=r.yes,e=F*p*SHOWUP,sdR=Math.sqrt(Math.pow(F*Math.sqrt(p*(1-p)/r.resp)*(1-r.resp/F)**.5,2)+Math.pow(.06*e,2));
+  const w=(1/sdR**2)/(1/sdR**2+1/sdML**2);return{h,e,f:w*e+(1-w)*h,w,sdR,sdML};
+}
+
+/* ---------- navigation ---------- */
+const navHtml=VIEWS.map(([k,t])=>`<a href="#${k}" data-v="${k}">${t}</a>`).join('');
+$('rail').innerHTML=navHtml;$('tabs').innerHTML=navHtml;
+let realKick=false;
+function route(){
+  const v=VIEWS.some(([k])=>k===location.hash.slice(1))?location.hash.slice(1):'command';
+  for(const [k] of VIEWS)$('v-'+k).hidden=k!==v;
+  document.querySelectorAll('[data-v]').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(v==='delivery'&&!realKick&&D){realKick=true;initRealMap()}
+  requestAnimationFrame(()=>{drawAll()});
+}
+
+/* ---------- command centre ---------- */
+let planMenu=null; // menu per weekday from optimiser
+function weekForecast(){
+  const out=[],t=new Date();
+  for(let i=1;i<=7;i++){
+    const d=new Date(t);d.setDate(t.getDate()+i);const wd=d.getDay();
+    const cl=CLIMATE[d.getMonth()],wx=WX&&WX[iso(d)];
+    const f={wk:(wd===0||wd===6)?1:0,ex:0,ho:HOL[iso(d)]?1:0,ev:0,rn:wx?(wx.rain>=2?1:0):0,temp:tempBand(wx?wx.tmax:cl[0])};
+    const menu=planMenu?planMenu[wd]:defaultMenu(wd);
+    const fc=forecast(f,menu,S.cu);
+    out.push({d,hol:HOL[iso(d)]||'',heads:sum(MEALS,m=>fc.heads[m]),kg:sum(fc.rows,r=>r.Q),save:sum(fc.rows,r=>r.wU-r.wQ)});
+  }
+  return out;
+}
+function defaultMenu(wd){const c=D.cfg.curries;return{Lunch:wd===0?'Chicken Curry':c[(wd*3)%c.length],Dinner:c[(wd*3+5)%c.length]}}
+function renderCommand(){
+  const m=D.metrics,wk=weekForecast(),wkSave=sum(wk,x=>x.save);
+  const don=sum(disp,x=>x.kg);
+  $('cKpis').innerHTML=[
+    [fmt(m.waste_reduction_pct)+'%','less food wasted',`<em class="up">${fmt(m.usual_waste_kg-m.zeroplate_waste_kg)} kg saved in test</em>`],
+    [fmt(100*(1-m.zeroplate_ran_out/m.usual_ran_out))+'%','fewer dishes running out',`<em class="up">${m.usual_ran_out} → ${m.zeroplate_ran_out}</em>`],
+    [fmt(wkSave)+' kg','waste avoided next 7 days',`<em>≈ ₹${fmt(wkSave*D.cfg.inr)}</em>`],
+    [fmt(don,1)+' kg','sent to NGOs',`<em>${fmt(don/D.cfg.kgMeal)} meals</em>`]
+  ].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const mx=Math.max(...wk.map(x=>x.kg));
+  $('week').innerHTML=wk.map(x=>`<div><small>${x.d.toLocaleDateString('en-IN',{weekday:'short'})} ${x.d.getDate()}</small><b>${fmt(x.kg)}</b><small>kg · ${fmt(x.heads)} plates</small>${x.hol?`<small class="down">${x.hol}</small>`:''}<div class="bar" style="width:${Math.round(100*x.kg/mx)}%"></div></div>`).join('');
+  $('testP').textContent=m.test_period.replace(' to ',' – ');
+  const t0=new Date(),up=Object.keys(HOL).filter(k=>new Date(k+'T12:00')>t0).slice(0,4);
+  $('calTable').innerHTML=`<thead><tr><th>Date</th><th>Occasion</th><th class="num">ZeroPlate plan</th><th class="num">Usual cooking</th><th class="num">Avoided waste</th></tr></thead><tbody>`+up.map(k=>{const d=new Date(k+'T12:00'),wd=d.getDay(),fc=forecast({wk:(wd===0||wd===6)?1:0,ex:0,ho:1,ev:0,rn:0,temp:tempBand(CLIMATE[d.getMonth()][0])},defaultMenu(wd),S.cu);
+    return `<tr><td>${d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</td><td>${HOL[k]}</td><td class="num">${fmt(sum(fc.rows,r=>r.Q))} kg</td><td class="num">${fmt(sum(fc.rows,r=>r.U))} kg</td><td class="num up">${fmt(sum(fc.rows,r=>r.wU-r.wQ))} kg</td></tr>`}).join('')+'</tbody>';
+  $('calSub').textContent=WX?'Telangana holiday list · live Hyderabad weather (Open-Meteo)':'Telangana holiday list · Hyderabad climate normals (live weather loads on the hosted site)';
+  const tom=forecast({wk:wk[0].d.getDay()%6===0?1:0,ex:0,ho:0,ev:0,rn:0,temp:'mild'},planMenu?planMenu[wk[0].d.getDay()]:defaultMenu(wk[0].d.getDay()),S.cu);
+  const risky=tom.rows.filter(r=>r.sU>.3&&r.main),wasteful=tom.rows.filter(r=>r.wU>15).sort((a,b)=>b.wU-a.wU);
+  const feed=[];
+  if(risky.length)feed.push(['p-bad','Run-out risk',`${risky.map(r=>r.dish).join(', ')} tomorrow: ${fmt(100*risky[0].sU)}% chance of running out at today's quantity. Cook ${fmt(risky[0].Q-risky[0].U)} kg more.`]);
+  if(wasteful.length)feed.push(['p-warn','Overcooking',`${wasteful[0].dish} (${wasteful[0].meal.toLowerCase()}) tomorrow: today's quantity would waste about ${fmt(wasteful[0].wU)} kg. ZeroPlate plan: ${fmt(wasteful[0].Q)} kg.`]);
+  const worst=D.curryStats.slice().sort((a,b)=>b.waste-a.waste)[0];
+  feed.push(['p-info','Curry',`${worst.dish} at ${worst.meal.toLowerCase()} leaves ${fmt(worst.waste)} kg uneaten each time it's served. Open the curry planner.`]);
+  const act=disp.filter(x=>stage(x)<3);
+  if(act.length)feed.push(['p-good','Dispatch',`${act.length} pickup${act.length>1?'s':''} in progress, ${fmt(sum(act,x=>x.kg),1)} kg on the way to NGOs.`]);
+  feed.push(['p-info','Holidays',`Holidays waste ${fmt(D.bytype[4].kg/D.bytype[0].kg,1)}× more than a normal day. Flag them in the forecast a day ahead.`]);
+  $('feed').innerHTML=feed.map(([c,t,x])=>`<div><span class="pill ${c}">${t}</span><span>${x}</span></div>`).join('');
+}
+function drawCmp(){
+  const s=$('cmpChart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const vals=D.backtest.map(b=>({d:b.d,u:b.wu,z:b.wz}));
+  const mx=Math.max(...vals.map(v=>v.u)),pl=44,pb=26,pt=8,bw=(W-pl)/vals.length;
+  let g='';for(let v=0;v<=mx;v+=Math.ceil(mx/4/100)*100)g+=`<line x1="${pl}" x2="${W}" y1="${pt+(H-pt-pb)*(1-v/mx)}" y2="${pt+(H-pt-pb)*(1-v/mx)}" stroke="var(--line)"/><text x="${pl-6}" y="${pt+(H-pt-pb)*(1-v/mx)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  vals.forEach((v,i)=>{const x=pl+i*bw,h1=(H-pt-pb)*v.u/mx,h2=(H-pt-pb)*v.z/mx,w=Math.max(bw*.36,2);
+    g+=`<rect x="${x+bw*.12}" y="${H-pb-h1}" width="${w}" height="${h1}" rx="2" fill="var(--chili)"><title>${v.d}: ${fmt(v.u)} kg</title></rect><rect x="${x+bw*.12+w+1}" y="${H-pb-h2}" width="${w}" height="${h2}" rx="2" fill="var(--leaf)"><title>${v.d}: ${fmt(v.z)} kg</title></rect>`;
+    if(i%(W<520?7:3)===0)g+=`<text x="${x+bw/2}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${v.d}</text>`});
+  s.innerHTML=g;
+}
+
+/* ---------- forecast view ---------- */
+let FC=null;
+function renderForecast(){
+  const f=dayFlags($('date').value),isTom=$('date').value===iso(tomorrowStr());f.rsvp=S.rsvpOn&&isTom;FC=forecast(f,menuNow(),S.cu);
+  $('rsvpNote').innerHTML=S.rsvpOn&&!isTom?'Student RSVPs only apply to tomorrow; this date uses the AI forecast alone.':S.rsvpOn?`<b>Student RSVPs are on:</b> ${MEALS.map(m=>{const z=fuse(m,D.grid[`${m}|${D.cfg.curryMeals.includes(m)?menuNow()[m]:'-'}|${key(f)}|${f.temp}`].h);return `${m} ${fmt(z.h)} → ${fmt(z.f)}`}).join(' · ')} students. <a href="#students">Open the student app</a>`:`Student RSVPs are off. <a href="#students">Turn them on in the student app</a> to blend live responses into this plan.`;
+  const r=FC.rows,wQ=sum(r,x=>x.wQ),wU=sum(r,x=>x.wU),hQ=r.filter(x=>x.sQ>.3).length,hU=r.filter(x=>x.sU>.3).length,shQ=sum(r,x=>expShort(x.Q,x.mu,x.sd)),shU=sum(r,x=>expShort(x.U,x.mu,x.sd));
+  $('cuv').textContent='₹'+S.cu;
+  $('crTxt').textContent=`Waste costs ₹${D.cfg.inr}/kg. Target: enough food ${fmt(100*FC.cr)}% of the time.`;
+  $('fKpis').innerHTML=[
+    [fmt(sum(r,x=>x.Q))+' kg','to cook tomorrow',`<em>today: ${fmt(sum(r,x=>x.U))} kg</em>`],
+    [fmt(wQ)+' kg','expected leftovers',`<em class="${wQ<=wU?'up':'down'}">${wQ<=wU?'−':'+'}${fmt(Math.abs(100*(1-wQ/wU)))}% vs ${fmt(wU)} kg today</em>`],
+    [String(hQ),'dishes likely to run out',`<em class="${hQ<=hU?'up':'down'}">today: ${hU} · shortfall ${fmt(shQ)} vs ${fmt(shU)} kg</em>`],
+    ['₹'+fmt(Math.max(0,(wU*D.cfg.inr+shU*S.cu)-(wQ*D.cfg.inr+shQ*S.cu))),'lower cost of waste + hunger',`<em>${fmt(Math.max(0,(wU-wQ)/D.cfg.kgMeal))} plates not binned</em>`]
+  ].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const mx=Math.max(...r.map(x=>Math.max(x.hi,x.U)))*1.05;
+  $('planTable').innerHTML=`<thead><tr><th>Dish</th><th style="min-width:160px">Forecast range</th><th class="num">Cook</th><th class="num">Today</th><th class="num">Waste risk</th><th class="num">Run-out</th></tr></thead><tbody>`+
+   r.map(x=>`<tr><td>${x.dish}<br><span class="muted">${x.meal}${x.main?' · curry of the day':''}</span></td>
+    <td><svg width="100%" height="26" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><rect x="${100*x.lo/mx}" y="8" width="${100*(x.hi-x.lo)/mx}" height="10" rx="3" fill="var(--sky)" opacity=".3"/><rect x="${100*x.U/mx-.6}" y="2" width="1.2" height="22" fill="var(--grey)"/><rect x="${100*x.Q/mx-.8}" y="2" width="1.6" height="22" fill="var(--leaf)"/></svg><span class="muted">${fmt(x.lo)}–${fmt(x.hi)} kg</span></td>
+    <td class="num"><b>${fmt(x.Q/x.plate)}</b> plates<br><span class="muted">${fmt(x.Q,1)} kg</span></td><td class="num">${fmt(x.U/x.plate)}<br><span class="muted">${fmt(x.U,1)} kg</span></td>
+    <td class="num">${fmt(x.wQ,1)} kg<br><span class="muted">was ${fmt(x.wU,1)}</span></td>
+    <td class="num"><span class="pill ${x.sQ<.15?'p-good':x.sQ<.3?'p-warn':'p-bad'}">${fmt(100*x.sQ)}%</span><br><span class="muted">was ${fmt(100*x.sU)}%</span></td></tr>`).join('')+'</tbody>';
+  renderWaterfall();
+}
+function renderWaterfall(){
+  const meal=S.wfMeal,rot=D.cfg.curryMeals.includes(meal)?$('m-'+meal).value:'-',f=dayFlags($('date').value);
+  const h=(k,t)=>D.grid[`${meal}|${rot}|${k}|${t}`].h;
+  const steps=[];let cur={wk:0,ex:0,ho:0,ev:0,rn:0},t='mild',v=h(key(cur),t);const base=v;
+  const add=(lab,fn)=>{fn();const nv=h(key(cur),t);steps.push([lab,nv-v,nv]);v=nv};
+  if(f.wk)add('Weekend',()=>cur.wk=1);if(f.ex)add('Exam week',()=>cur.ex=1);if(f.ho)add('Holiday',()=>cur.ho=1);
+  if(f.ev)add('Fest / event',()=>cur.ev=1);if(f.rn)add('Rain',()=>cur.rn=1);if(f.temp!=='mild')add(f.temp==='hot'?'Hot weather':'Cool weather',()=>t=f.temp);
+  const all=[base,...steps.map(s=>s[2])],mx=Math.max(...all)*1.08,pc=x=>100*x/mx;
+  let run=base,html=`<div class="r"><span>Normal weekday</span><div class="track"><div class="seg" style="left:0;width:${pc(base)}%;background:var(--grey)"></div></div><span class="num">${fmt(base)}</span></div>`;
+  for(const [lab,dv,nv] of steps){const a=Math.min(run,nv),w=Math.abs(dv);
+    html+=`<div class="r"><span>${lab}</span><div class="track"><div class="seg" style="left:${pc(a)}%;width:${Math.max(pc(w),.6)}%;background:${dv>=0?'var(--leaf)':'var(--chili)'}"></div></div><span class="num ${dv>=0?'up':'down'}">${dv>=0?'+':'−'}${fmt(Math.abs(dv))}</span></div>`;run=nv}
+  html+=`<div class="r" style="font-weight:700"><span>Forecast · ${meal}</span><div class="track"><div class="seg" style="left:0;width:${pc(v)}%;background:var(--ink)"></div></div><span class="num">${fmt(v)}</span></div>`;
+  if(!steps.length)html+=`<p class="muted" style="margin:6px 0 0">Turn on a condition (exam, holiday, rain…) to see how it moves the forecast.</p>`;
+  $('wf').innerHTML=html;
+}
+function setChip(sel,on){const b=document.querySelector(sel);if(b)b.setAttribute('aria-pressed',on)}
+function applyCalendar(){
+  const ds=$('date').value,d=new Date(ds+'T12:00'),h=HOL[ds],wx=WX&&WX[ds],cl=CLIMATE[d.getMonth()];
+  S.ho=h?1:0;setChip('#flags .chip[data-f=ho]',!!h);
+  S.temp=tempBand(wx?wx.tmax:cl[0]);document.querySelectorAll('#temps .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===S.temp));
+  S.rn=wx?(wx.rain>=2?1:0):(cl[1]>=8?1:0);setChip('#flags .chip[data-f=rn]',!!S.rn);
+  $('calNote').innerHTML=(h?`<b>${h}</b> is on the Telangana holiday list, so Holiday is switched on. `:'')+(wx?`Live weather: ${Math.round(wx.tmax)} °C, ${wx.rain.toFixed(1)} mm rain (Open-Meteo).`:`Weather: Hyderabad's normal for this month (about ${cl[0]} °C).`);
+}
+function bindForecast(){
+  const t=new Date();t.setDate(t.getDate()+1);$('date').value=t.toISOString().slice(0,10);
+  const dm=defaultMenu(t.getDay());
+  for(const m of D.cfg.curryMeals)$('m-'+m).innerHTML=D.cfg.curries.map(x=>`<option${x===dm[m]?' selected':''}>${x}</option>`).join('');
+  $('fixedMenu').innerHTML=MEALS.map(m=>`<b>${m}:</b> ${Object.keys(D.cfg.items[m]).join(', ')}${D.cfg.curryMeals.includes(m)?' + curry':''}`).join('<br>');
+  $('cu').value=S.cu;
+  document.querySelectorAll('#flags .chip').forEach(b=>b.addEventListener('click',()=>{S[b.dataset.f]^=1;b.setAttribute('aria-pressed',!!S[b.dataset.f]);renderForecast()}));
+  document.querySelectorAll('#temps .chip').forEach(b=>b.addEventListener('click',()=>{S.temp=b.dataset.t;document.querySelectorAll('#temps .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderForecast()}));
+  document.querySelectorAll('#wfMeal .chip').forEach(b=>b.addEventListener('click',()=>{S.wfMeal=b.dataset.m;document.querySelectorAll('#wfMeal .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderWaterfall()}));
+  ['m-Lunch','m-Dinner'].forEach(id=>$(id).addEventListener('change',()=>{renderForecast();lvReset()}));
+  $('date').addEventListener('change',()=>{applyCalendar();renderForecast();lvReset()});
+  $('cu').addEventListener('input',()=>{S.cu=+$('cu').value;renderForecast();renderCommand()});
+  $('copyPlan').addEventListener('click',async()=>{
+    const txt='Meal,Item,Cook plates,Cook kg,Usual plates,Forecast kg,Low kg,High kg,Run-out risk %\n'+FC.rows.map(x=>[x.meal,x.dish,Math.round(x.Q/x.plate),x.Q.toFixed(1),Math.round(x.U/x.plate),x.mu.toFixed(1),x.lo.toFixed(1),x.hi.toFixed(1),(100*x.sQ).toFixed(0)].join(',')).join('\n');
+    try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied. Paste into Excel or Sheets.'}catch(e){$('copyMsg').textContent='The browser blocked copying.'}});
+}
+
+/* ---------- live service ---------- */
+const CURVE=[.05,.1,.15,.19,.18,.14,.11,.08],START={Breakfast:[7,30],Lunch:[12,0],Dinner:[19,30]};
+let LV=null,lvTimer=null;
+function lvReset(){
+  clearInterval(lvTimer);lvTimer=null;
+  const meal=$('lvMeal').value,fc=FC||forecast(dayFlags($('date').value),menuNow(),S.cu);
+  const rows=fc.rows.filter(r=>r.meal===meal),mu=sum(rows,r=>r.mu),sd=Math.sqrt(sum(rows,r=>r.sd*r.sd)),Q=sum(rows,r=>r.Q),U=sum(rows,r=>r.U);
+  seed=11;const fac=S.scen==='low'?.76:S.scen==='rush'?1.2:1.02;
+  const actual=mu*fac,served=CURVE.map(w=>w*actual*(1+.08*randn()));
+  LV={meal,mu,sd,Q,U,actual,served,slot:0,b1:Q*.65,b2:null,est:null,log:[]};
+  $('lvPlay').textContent='Start service';$('lvPlay').disabled=false;
+  $('lvTitle').textContent=`${meal}: plates served vs forecast`;
+  $('lvPlanTxt').innerHTML=`Forecast for ${meal.toLowerCase()}: ${fmt(mu)} kg (range ${fmt(mu-1.28*sd)}–${fmt(mu+1.28*sd)}). Batch 1 cooks 65% of the plan: <b>${fmt(LV.b1)} kg</b>.`;
+  renderLive();
+}
+function lvStep(){
+  if(!LV||LV.slot>=CURVE.length){clearInterval(lvTimer);lvTimer=null;return}
+  LV.slot++;
+  const done=sum(LV.served.slice(0,LV.slot),x=>x),share=sum(CURVE.slice(0,LV.slot),x=>x);
+  if(LV.slot===3){
+    const obs=done/share,est=.75*obs+.25*LV.mu;LV.est=est;
+    const need=est*(1+invPhi(.8)*LV.sd/LV.mu*.6)-LV.b1;LV.b2=Math.max(0,need);
+    LV.log.push(LV.b2<2?`Skip batch 2. Demand is tracking ${fmt(100*(1-est/LV.mu))}% below forecast: ${fmt(LV.Q-LV.b1)} kg not cooked.`:`Cook batch 2: ${fmt(LV.b2)} kg. Updated demand estimate ${fmt(est)} kg (${est>=LV.mu?'+':''}${fmt(100*(est/LV.mu-1))}% vs forecast).`);
+  }
+  if(LV.slot===CURVE.length){clearInterval(lvTimer);lvTimer=null;$('lvPlay').textContent='Service over';$('lvPlay').disabled=true}
+  renderLive();
+}
+function renderLive(){
+  if(!LV)return;
+  const done=sum(LV.served.slice(0,LV.slot),x=>x),cooked=LV.b1+(LV.b2||0),end=LV.slot===CURVE.length;
+  const servedAll=Math.min(sum(LV.served,x=>x),cooked),left=end?Math.max(cooked-sum(LV.served,x=>x),0):null,short=end?Math.max(sum(LV.served,x=>x)-cooked,0):null;
+  const [h,m]=START[LV.meal],tm=new Date(2026,0,1,h,m+15*LV.slot);
+  $('lvKpis').innerHTML=[
+    [tm.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),`slot ${LV.slot} of ${CURVE.length}`],
+    [fmt(Math.min(done,cooked))+' kg','served so far'],
+    [fmt(cooked)+' kg','cooked so far'],
+    end?[fmt(left)+' kg','left over'+(short>1?`, ${fmt(short)} kg short`:'')]:[LV.est?fmt(LV.est)+' kg':'—','live demand estimate']
+  ].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  let html='';
+  if(LV.log.length)html+=`<div class="decision"><b class="big">Decision at ${new Date(2026,0,1,h,m+45).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</b>${LV.log[0]}</div>`;
+  if(end){const tot=sum(LV.served,x=>x),wUs=Math.max(LV.U-tot,0),wPlan=Math.max(LV.Q-tot,0);
+    html+=`<div class="panel" style="margin-top:12px"><h3>Result</h3><table><thead><tr><th>Approach</th><th class="num">Cooked</th><th class="num">Wasted</th><th class="num">Short</th></tr></thead><tbody>
+    <tr><td>Usual quantity, all at once</td><td class="num">${fmt(LV.U)} kg</td><td class="num">${fmt(wUs)} kg</td><td class="num">${fmt(Math.max(tot-LV.U,0))} kg</td></tr>
+    <tr><td>ZeroPlate forecast, all at once</td><td class="num">${fmt(LV.Q)} kg</td><td class="num">${fmt(wPlan)} kg</td><td class="num">${fmt(Math.max(tot-LV.Q,0))} kg</td></tr>
+    <tr style="font-weight:700"><td>ZeroPlate + live control</td><td class="num">${fmt(cooked)} kg</td><td class="num">${fmt(left)} kg</td><td class="num">${fmt(short)} kg</td></tr></tbody></table></div>`}
+  $('lvDecision').innerHTML=html;drawLive();
+}
+function drawLive(){
+  const s=$('lvChart'),W=s.clientWidth,H=s.clientHeight;if(!W||!LV)return;
+  const n=CURVE.length,cum=a=>a.reduce((o,x,i)=>(o.push((o[i-1]||0)+x),o),[]);
+  const fc=cum(CURVE.map(w=>w*LV.mu)),sv=cum(LV.served),band=1.28*LV.sd;
+  const mx=Math.max(LV.U,LV.Q,LV.mu+band,sv[n-1],LV.b1+(LV.b2||0))*1.08;
+  const pl=46,pr=14,pt=12,pb=30,x=i=>pl+i*(W-pl-pr)/n,y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let g='';const st=Math.ceil(mx/5/20)*20;for(let v=0;v<=mx;v+=st)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  const [h,m]=START[LV.meal];for(let i=0;i<=n;i+=2)g+=`<text x="${x(i)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${new Date(2026,0,1,h,m+15*i).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}</text>`;
+  const up=[0,...fc.map((v,i)=>v+band*(i+1)/n)],lo=[0,...fc.map((v,i)=>Math.max(v-band*(i+1)/n,0))];
+  g+=`<path d="M${up.map((v,i)=>`${x(i)},${y(v)}`).join('L')}L${lo.map((v,i)=>`${x(n-i)},${y(lo[n-i])}`).join('L')}Z" fill="var(--sky)" opacity=".18"/>`;
+  g+=`<path d="M${[0,...fc].map((v,i)=>`${x(i)},${y(v)}`).join('L')}" fill="none" stroke="var(--sky)" stroke-dasharray="5 4" stroke-width="2"/>`;
+  const ck=i=>LV.b2!==null&&i>=3?LV.b1+LV.b2:LV.b1;
+  let cp=`M${x(0)},${y(LV.b1)}`;for(let i=1;i<=n;i++){if(i===3&&LV.b2!==null)cp+=`L${x(3)},${y(LV.b1)}L${x(3)},${y(ck(3))}`;cp+=`L${x(i)},${y(i<3?LV.b1:ck(i))}`}
+  g+=`<path d="${cp}" fill="none" stroke="var(--tur)" stroke-width="3"/>`;
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(LV.U)}" y2="${y(LV.U)}" stroke="var(--chili)" stroke-dasharray="2 4"/><text x="${W-pr}" y="${y(LV.U)-6}" text-anchor="end" font-size="12" fill="var(--chili)">usual quantity ${fmt(LV.U)} kg</text>`;
+  if(LV.slot)g+=`<path d="M${[0,...sv.slice(0,LV.slot)].map((v,i)=>`${x(i)},${y(Math.min(v,ck(i)))}`).join('L')}" fill="none" stroke="var(--leaf)" stroke-width="4" stroke-linejoin="round"/><circle cx="${x(LV.slot)}" cy="${y(Math.min(sv[LV.slot-1],ck(LV.slot)))}" r="6" fill="var(--leaf)"/>`;
+  g+=`<line x1="${x(3)}" x2="${x(3)}" y1="${pt}" y2="${H-pb}" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${x(3)+6}" y="${pt+12}" font-size="12" fill="var(--mute)">checkpoint</text>`;
+  s.innerHTML=g;
+}
+function bindLive(){
+  document.querySelectorAll('#scen .chip').forEach(b=>b.addEventListener('click',()=>{S.scen=b.dataset.s;document.querySelectorAll('#scen .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));lvReset()}));
+  $('lvMeal').addEventListener('change',lvReset);$('lvReset').addEventListener('click',lvReset);
+  $('lvPlay').addEventListener('click',()=>{if(lvTimer){clearInterval(lvTimer);lvTimer=null;$('lvPlay').textContent='Resume';return}
+    if(LV.slot>=CURVE.length)return;lvStep();lvTimer=setInterval(lvStep,1100);$('lvPlay').textContent='Pause'});
+}
+
+/* ---------- dispatch ---------- */
+let disp=store.get('zp_disp',[]);
+const SAFE_MIN=120,STAGES=['Alerted','Accepted','En route','Delivered'];
+function stage(x){const el=(Date.now()-x.t)/1000;return el>24?3:el>14?2:el>5?1:0}
+function allocate(kg){
+  const out=[];let rem=kg;
+  for(const n of D.ngos.slice().sort((a,b)=>a.distance_km-b.distance_km)){if(rem<=.05)break;const take=Math.min(n.capacity_kg,rem);out.push({...n,take,eta:Math.round(8+n.distance_km/18*60)});rem-=take}
+  return{out,rem};
+}
+function dishList(meal){return Object.keys(D.cfg.items[meal]).concat(D.cfg.curryMeals.includes(meal)?D.cfg.curries:[])}
+function renderDispatch(){
+  const act=disp.filter(x=>stage(x)<3),deliv=disp.filter(x=>stage(x)===3);
+  $('dKpis').innerHTML=[[fmt(sum(disp,x=>x.kg),1)+' kg','redistributed'],[fmt(sum(disp,x=>x.kg)/D.cfg.kgMeal),'meals'],[String(act.length),'pickups in progress'],[String(deliv.length),'delivered']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('dTable').innerHTML=disp.length?`<thead><tr><th>NGO</th><th>Food</th><th class="num">kg</th><th class="num">ETA</th><th class="num">Safe for</th><th>Status</th></tr></thead><tbody>`+disp.slice().reverse().map(x=>{
+    const st=stage(x),left=Math.round(SAFE_MIN-x.ago-(Date.now()-x.t)/60000);
+    return `<tr><td>${x.ngo}</td><td>${x.dish}<br><span class="muted">${x.meal}</span></td><td class="num">${fmt(x.kg,1)}</td><td class="num">${x.eta} min</td>
+     <td class="num"><span class="timer ${left-x.eta<15?'down':''}">${st===3?'—':Math.floor(left/60)+'h '+String(left%60).padStart(2,'0')+'m'}</span></td>
+     <td><div class="pipe">${STAGES.map((s,i)=>`<span class="${i<=st?'on':''}">${s}</span>`).join('')}</div></td></tr>`}).join('')+'</tbody>':`<tbody><tr><td class="muted">No dispatches yet. Log a surplus on the left.</td></tr></tbody>`;
+}
+let lastAlloc=null;
+function drawMap(){
+  const s=$('dMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const pts=D.ngos.concat([{lat:D.campus[0],lon:D.campus[1]}]),la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon),pad=50;
+  const x=v=>pad+(v-Math.min(...lo))/(Math.max(...lo)-Math.min(...lo))*(W-2*pad),y=v=>H-pad-(v-Math.min(...la))/(Math.max(...la)-Math.min(...la))*(H-2*pad);
+  const cx=x(D.campus[1]),cy=y(D.campus[0]),sel=lastAlloc?lastAlloc.out.map(o=>o.name):[];
+  let g=`<rect width="${W}" height="${H}" rx="14" fill="var(--bg)" stroke="var(--line)"/>`;
+  for(let r=1;r<=3;r++)g+=`<circle cx="${cx}" cy="${cy}" r="${r*Math.min(W,H)/7}" fill="none" stroke="var(--line)" stroke-dasharray="3 5"/>`;
+  for(const n of D.ngos){const on=sel.includes(n.name),nx=x(n.lon),ny=y(n.lat),left=nx>W*.62,a=lastAlloc&&lastAlloc.out.find(o=>o.name===n.name);
+    g+=`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${on?'var(--tur)':'var(--line)'}" stroke-width="${on?4:1.5}"/><circle cx="${nx}" cy="${ny}" r="${on?10:7}" fill="${on?'var(--tur)':'var(--grey)'}"/>
+    <text x="${nx+(left?-14:14)}" y="${ny-2}" text-anchor="${left?'end':'start'}" font-size="13" font-weight="${on?700:500}" fill="var(--ink)">${W<480?n.name.split(' ')[0]:n.name}</text>
+    <text x="${nx+(left?-14:14)}" y="${ny+14}" text-anchor="${left?'end':'start'}" font-size="12" fill="var(--mute)">${a?fmt(a.take,1)+' kg · '+a.eta+' min':fmt(n.distance_km,1)+' km · '+n.capacity_kg+' kg cap'}</text>`}
+  g+=`<circle cx="${cx}" cy="${cy}" r="14" fill="var(--leaf)"/><text x="${cx}" y="${cy+34}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Campus mess</text>`;
+  s.innerHTML=g;
+}
+function bindDispatch(){
+  $('dMeal').innerHTML=MEALS.map(m=>`<option${m==='Lunch'?' selected':''}>${m}</option>`).join('');
+  const setD=()=>{$('dDish').innerHTML=dishList($('dMeal').value).map(d=>`<option>${d}</option>`).join('')};setD();$('dMeal').addEventListener('change',setD);
+  $('dRule').textContent=`Cooked food stays safe for ${SAFE_MIN} minutes at room temperature. Below ${D.cfg.thresh} kg it goes to compost.`;
+  $('dForm').addEventListener('submit',e=>{e.preventDefault();
+    const kg=+$('dKg').value||0,ago=+$('dAgo').value||0,meal=$('dMeal').value,dish=$('dDish').value;
+    if(kg<D.cfg.thresh){$('dMapSub').textContent=`${fmt(kg,1)} kg is below the ${D.cfg.thresh} kg threshold: sent to campus compost.`;lastAlloc=null;drawMap();return}
+    if(ago>=SAFE_MIN){$('dMapSub').textContent='Cooked more than 2 hours ago: not safe to redistribute. Compost it.';lastAlloc=null;drawMap();return}
+    const a=allocate(kg);lastAlloc=a;const now=Date.now();
+    a.out.forEach((o,i)=>disp.push({t:now-i*1500,ngo:o.name,meal,dish,kg:o.take,eta:o.eta,ago}));
+    store.set('zp_disp',disp);
+    $('dMapSub').textContent=`${fmt(kg,1)} kg split across ${a.out.length} NGO${a.out.length>1?'s':''}`+(a.rem>.05?`; ${fmt(a.rem,1)} kg over total capacity goes to compost.`:'.')+' Alerts sent (simulated).';
+    drawMap();renderDispatch();renderCommand();renderEsg()});
+  $('dClear').addEventListener('click',()=>{disp=[];store.set('zp_disp',disp);lastAlloc=null;drawMap();renderDispatch();renderCommand();renderEsg()});
+  setInterval(()=>{if(!$('v-dispatch').hidden)renderDispatch()},1000);
+}
+
+/* ---------- model ---------- */
+function renderModel(){
+  const m=D.metrics;
+  $('mKpis').innerHTML=[[fmt(100-D.mape,1)+'%','daily forecast accuracy',`<em>MAPE ${fmt(D.mape,1)}%</em>`],[fmt(m.dish_mae_kg,1)+' kg','avg error per dish',`<em class="up">today's method: ${fmt(m.usual_method_mae_kg,1)} kg</em>`],
+   ['±'+fmt(m.headcount_mae)+'','students, turnout error',`<em>per meal, of ${D.cfg.footfall}</em>`],[String(m.dishes_served),'items in the test',`<em>${m.test_days} days unseen</em>`]].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+  const fi=D.fi.filter(x=>!['Item type','Item','Curry flag','Meal'].includes(x.f)),t=sum(fi,x=>x.v),mf=fi[0].v/t;
+  $('fi').innerHTML=fi.map(x=>`<div class="hbar"><span>${x.f}</span><div class="t" style="width:${100*x.v/t/mf}%;background:var(--leaf)"></div><span class="v">${fmt(100*x.v/t)}%</span></div>`).join('');
+  const nm={idly:'Idly',dosa:'Dosa',wada:'Wada',puri:'Puri',meals:'Meals (thali)',biryani:'Biryani',frankie:'Frankie',roti:'Roti',curry:'Curry of the day'},sg=Object.entries(D.sigma).sort((a,b)=>b[1]-a[1]);
+  $('sig').innerHTML=sg.map(([k,v])=>`<div class="hbar"><span>${nm[k]}</span><div class="t" style="width:${100*v/sg[0][1]}%;background:var(--sky)"></div><span class="v">±${fmt(100*v)}%</span></div>`).join('');
+  $('mlops').innerHTML=[['Time-based train/test split, no leakage','p-good','Done'],['Run-out rows corrected for hidden demand','p-good','Done'],['Error ranges from backtest residuals','p-good','Done'],['Nightly retrain on new kitchen logs','p-warn','Roadmap'],['Drift alert when weekly error exceeds 15%','p-warn','Roadmap']].map(([a,c,b])=>`<tr><td>${a}</td><td class="num"><span class="pill ${c}">${b}</span></td></tr>`).join('');
+}
+function drawBt(){
+  const s=$('btChart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const d=D.backtest,mx=Math.max(...d.map(p=>Math.max(p.a,p.u)))*1.08,pl=50,pr=12,pt=12,pb=30;
+  const x=i=>pl+i*(W-pl-pr)/(d.length-1),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let g='';for(let v=0;v<=mx;v+=250)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`;
+  d.forEach((p,i)=>{if(p.tag==='Holiday')g+=`<rect x="${x(i)-(W-pl-pr)/(d.length-1)/2}" y="${pt}" width="${(W-pl-pr)/(d.length-1)}" height="${H-pt-pb}" fill="var(--tur)" opacity=".16"/>`;if(i%(W<520?5:2)===0)g+=`<text x="${x(i)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${p.d}</text>`});
+  const line=(k,c,w,dash)=>`<path d="${d.map((p,i)=>`${i?'L':'M'}${x(i)},${y(p[k])}`).join('')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} stroke-linejoin="round"/>`;
+  g+=line('u','var(--chili)',2.5,'6 4')+line('a','var(--ink)',2.5)+line('p','var(--leaf)',3.5);
+  const hi=d.findIndex(p=>p.tag==='Holiday');if(hi>=0)g+=`<text x="${x(hi)+4}" y="${pt+14}" font-size="12" fill="var(--mute)">Diwali break</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------- menu optimiser ---------- */
+function optimiseMenu(gap){
+  const days=[1,2,3,4,5,6,0],res={};
+  for(const wd of days)res[wd]={};
+  for(const meal of D.cfg.curryMeals){
+    const ds=D.curryStats.filter(x=>x.meal===meal),mw=Math.max(...ds.map(x=>x.waste)),score=x=>x.pop-.6*x.waste/mw,used={},hist=[];
+    for(const wd of days){
+      let pick;
+      if(meal==='Lunch'&&wd===0)pick='Chicken Curry';
+      else{const lunch=meal==='Dinner'?res[wd].Lunch:null;const c=ds.filter(x=>x.dish!==lunch&&x.dish!=='Chicken Curry'&&!hist.slice(-gap).includes(x.dish)&&(used[x.dish]||0)<2).sort((a,b)=>score(b)-score(a));pick=(c[0]||ds[0]).dish}
+      hist.push(pick);used[pick]=(used[pick]||0)+1;res[wd][meal]=pick;
+    }
+  }
+  return res;
+}
+let OPT=null;
+function renderMenu(){
+  OPT=optimiseMenu(S.gap);$('gapv').textContent=S.gap;
+  const days=[1,2,3,4,5,6,0],names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],CM=D.cfg.curryMeals,w=(m,d)=>(D.curryStats.find(x=>x.meal===m&&x.dish===d)||{waste:0}).waste,pop=(m,d)=>D.popularity[`${m}|${d}`]||1;
+  let html='<div class="h"></div>'+days.map(d=>`<div class="h">${names[d]}</div>`).join('');
+  html+=`<div class="h">Breakfast</div>`+days.map(()=>`<div class="muted">${Object.keys(D.cfg.items.Breakfast).join(', ')}</div>`).join('');
+  for(const m of CM)html+=`<div class="h">${m} curry</div>`+days.map(d=>`<div class="${m==='Lunch'&&d===0?'fixed':''}">${OPT[d][m]}</div>`).join('');
+  $('menu7').innerHTML=html;
+  const n=days.length*CM.length,optW=sum(days,d=>sum(CM,m=>w(m,OPT[d][m]))),curW=sum(days,d=>sum(CM,m=>w(m,defaultMenu(d)[m])));
+  const optP=sum(days,d=>sum(CM,m=>pop(m,OPT[d][m])))/n,curP=sum(days,d=>sum(CM,m=>pop(m,defaultMenu(d)[m])))/n;
+  const uniq=new Set(days.flatMap(d=>CM.map(m=>OPT[d][m]))).size;
+  $('mnKpis').innerHTML=[[fmt(100*(1-optW/curW))+'%','less curry waste',`<em class="up">${fmt(curW-optW)} kg a week at usual quantities</em>`],[fmt(100*(optP/curP-1))+'%','more curry eaten per student',`<em>avg popularity ${fmt(optP,2)} vs ${fmt(curP,2)}</em>`],[String(uniq),'different curries a week',`<em>no repeat within ${S.gap} days</em>`],['1','tradition kept',`<em>Sunday chicken curry lunch</em>`]].map(([b,t,e])=>`<div class="kpi"><b>${b}</b><span>${t}</span><br>${e}</div>`).join('');
+}
+function drawScat(){
+  const s=$('scat'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const d=D.curryStats,px=d.map(x=>x.pop),wy=d.map(x=>x.waste),pl=44,pr=16,pt=14,pb=36;
+  const x0=Math.min(...px)-.05,x1=Math.max(...px)+.05,y1=Math.max(...wy)*1.1;
+  const x=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),y=v=>pt+(H-pt-pb)*(1-v/y1);
+  let g='';for(let v=0;v<=y1;v+=5)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  g+=`<text x="${(W+pl)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--mute)">popularity (eaten per student vs average) →</text><text x="12" y="${pt+4}" font-size="12" fill="var(--mute)" transform="rotate(-90 12 ${pt+4})" text-anchor="end">kg wasted per serving</text>`;
+  const col={Lunch:'var(--leaf)',Dinner:'var(--sky)'},placed=[];
+  d.slice().sort((a,b)=>b.waste-a.waste).forEach(p=>{const cx=x(p.pop),cy=y(p.waste);g+=`<circle cx="${cx}" cy="${cy}" r="7" fill="${col[p.meal]}" stroke="var(--bg)" stroke-width="2"><title>${p.dish} (${p.meal}): ${p.waste} kg</title></circle>`;
+    const lx=cx>W*.65?cx-10:cx+10,anc=cx>W*.65?'end':'start';if(!placed.some(q=>Math.abs(q[0]-cx)<90&&Math.abs(q[1]-cy)<15)&&(p.waste>9||p.pop>1.25)){g+=`<text x="${lx}" y="${cy+4}" font-size="12" text-anchor="${anc}" fill="var(--ink)">${p.dish}</text>`;placed.push([cx,cy])}});
+  s.innerHTML=g;
+}
+function bindMenu(){
+  $('gap').addEventListener('input',()=>{S.gap=+$('gap').value;renderMenu()});
+  $('applyMenu').addEventListener('click',()=>{planMenu=OPT;const d=new Date($('date').value+'T12:00').getDay(),mm=OPT[d];
+    for(const m of D.cfg.curryMeals)$('m-'+m).value=mm[m];renderForecast();renderCommand();lvReset();$('applyMsg').textContent='Applied to the forecast and the 7-day view.'});
+}
+
+
+
+/* ---------- student app ---------- */
+let RSVPtap={};
+function tomorrowStr(){const t=new Date();t.setDate(t.getDate()+1);return t}
+function renderStudents(){
+  const t=tomorrowStr(),f={wk:(t.getDay()%6===0)?1:0,ex:0,ho:HOL[iso(t)]?1:0,ev:0,rn:0,temp:tempBand(CLIMATE[t.getMonth()][0])},mn=defaultMenu(t.getDay());
+  $('phDate').textContent=t.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})+(HOL[iso(t)]?' · '+HOL[iso(t)]:'');
+  $('phMeals').innerHTML=MEALS.map(m=>`<div class="mealrow"><b>${m}</b><small>${Object.keys(D.cfg.items[m]).join(', ')}${D.cfg.curryMeals.includes(m)?' · '+mn[m]:''}</small><div class="yn"><button type="button" data-m="${m}" data-a="1" class="${RSVPtap[m]===1?'on':''}">I'll eat</button><button type="button" data-m="${m}" data-a="0" class="off ${RSVPtap[m]===0?'on':''}">Skip</button></div></div>`).join('');
+  $('phCurry').textContent=`Today's dinner curry: ${defaultMenu(new Date().getDay()).Dinner}`;
+  $('rsvpCtl').innerHTML=MEALS.map(m=>`<div class="hbar" style="grid-template-columns:minmax(0,90px) minmax(0,1fr) minmax(0,1fr)"><b>${m}</b>
+    <label style="margin:0">Responses: <span id="rv-${m}">${RSVP[m].resp}</span><input type="range" min="0" max="${D.cfg.footfall}" step="10" value="${RSVP[m].resp}" data-m="${m}" data-k="resp"></label>
+    <label style="margin:0">Say they'll eat: <span id="yv-${m}">${fmt(100*RSVP[m].yes)}%</span><input type="range" min="10" max="100" step="1" value="${Math.round(100*RSVP[m].yes)}" data-m="${m}" data-k="yes"></label></div>`).join('');
+  $('rsvpToggle').textContent=S.rsvpOn?'Using RSVPs in the plan ✓ (click to turn off)':'Use these RSVPs in tomorrow\'s plan';
+  updateFuse(f,mn);
+}
+function updateFuse(f,mn){
+  f=f||(()=>{const t=tomorrowStr();return{wk:(t.getDay()%6===0)?1:0,ex:0,ho:HOL[iso(t)]?1:0,ev:0,rn:0,temp:tempBand(CLIMATE[t.getMonth()][0])}})();mn=mn||defaultMenu(tomorrowStr().getDay());
+  const rows=MEALS.map(m=>{const g=D.grid[`${m}|${D.cfg.curryMeals.includes(m)?mn[m]:'-'}|${key(f)}|${f.temp}`];return{m,g,z:fuse(m,g.h)}});
+  const base=forecast(f,mn,S.cu),fused=forecast({...f,rsvp:1},mn,S.cu),dk=sum(fused.rows,r=>r.Q)-sum(base.rows,r=>r.Q);
+  const resp=sum(MEALS,m=>RSVP[m].resp);
+  $('stKpis').innerHTML=[[fmt(100*resp/3/D.cfg.footfall)+'%','of students responded (avg per meal)'],[fmt(sum(rows,r=>r.z.f))+'','blended headcount, all meals'],[(dk>=0?'+':'−')+fmt(Math.abs(dk))+' kg','change to tomorrow\'s plan'],[S.rsvpOn?'On':'Off','RSVPs used in forecast']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('fuseTable').innerHTML=`<thead><tr><th>Meal</th><th class="num">AI forecast</th><th class="num">RSVP estimate</th><th class="num">Weight on RSVPs</th><th class="num">Blended</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${r.m}</td><td class="num">${fmt(r.z.h)} ± ${fmt(r.z.sdML||0)}</td><td class="num">${r.z.e===null?'too few':fmt(r.z.e)+' ± '+fmt(r.z.sdR)}</td><td class="num">${fmt(100*r.z.w)}%</td><td class="num"><b>${fmt(r.z.f)}</b></td></tr>`).join('')+'</tbody>';
+}
+function bindStudents(){
+  $('v-students').addEventListener('input',e=>{const x=e.target;if(!x.dataset||!x.dataset.k)return;const m=x.dataset.m;
+    if(x.dataset.k==='resp'){RSVP[m].resp=+x.value;$('rv-'+m).textContent=x.value}else{RSVP[m].yes=+x.value/100;$('yv-'+m).textContent=x.value+'%'}updateFuse();if(S.rsvpOn){renderForecast();renderCommand()}});
+  $('v-students').addEventListener('click',e=>{const b=e.target.closest('.yn button');if(b){const m=b.dataset.m,a=+b.dataset.a,r=RSVP[m];
+      const yes=r.yes*r.resp+a;r.resp=Math.min(r.resp+1,D.cfg.footfall);r.yes=yes/r.resp;RSVPtap[m]=a;$('phMsg').textContent=`Thanks! ${m}: ${a?'eating':'skipping'}. ${r.resp} responses so far.`;renderStudents();return}
+    const st=e.target.closest('.stars button');if(st){const n=+st.dataset.n;document.querySelectorAll('#stars button').forEach(x=>x.classList.toggle('on',+x.dataset.n<=n));$('phMsg').textContent=`Rated ${n}/5. Low-rated curries get served less often in the curry planner.`}});
+  $('stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} stars">★</button>`).join('');
+  $('rsvpToggle').addEventListener('click',()=>{S.rsvpOn=!S.rsvpOn;renderStudents();renderForecast();renderCommand()});
+}
+
+/* ---------- kitchen logger ---------- */
+let LOG=store.get('zp_kitchen_log',[]);const DENS=.9;
+function plateKg(meal,item){return (D.cfg.items[meal][item]||{plate:D.cfg.curryPlate}).plate}
+function lgItems(meal){return Object.keys(D.cfg.items[meal]).concat(D.cfg.curryMeals.includes(meal)?['Curry of the day']:[])}
+function renderLogger(){
+  const L=LOG,days=new Set(L.map(x=>x.date)).size,ck=sum(L,x=>x.plates*plateKg(x.meal,x.item)),lk=sum(L,x=>x.left);
+  $('lgKpis').innerHTML=[[String(days),'days logged'],[fmt(ck)+' kg','food prepared'],[fmt(lk,1)+' kg','left over'],[ck?fmt(100*lk/ck,1)+'%':'—','of food left over']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  if(!L.length){['lgByItem','lgByDay'].forEach(id=>$(id).innerHTML='<p class="muted">No logs yet. Save one on the left, or load the sample week.</p>');$('lgSuggest').innerHTML='';return}
+  const by={};for(const x of L){const k=x.meal+' · '+x.item;(by[k]=by[k]||{c:0,l:0});by[k].c+=x.plates*plateKg(x.meal,x.item);by[k].l+=x.left}
+  const it=Object.entries(by).map(([k,v])=>({k,p:100*v.l/Math.max(v.c,.1)})).sort((a,b)=>b.p-a.p).slice(0,8),mp=Math.max(...it.map(x=>x.p),1);
+  $('lgByItem').innerHTML=it.map(x=>`<div class="hbar"><span>${x.k}</span><div class="t" style="width:${100*x.p/mp}%"></div><span class="v">${fmt(x.p)}%</span></div>`).join('');
+  const dt={};for(const x of L){(dt[x.day]=dt[x.day]||{}),(dt[x.day][x.date]=(dt[x.day][x.date]||0)+x.left)}
+  const dd=Object.entries(dt).map(([k,v])=>({k,a:sum(Object.values(v),y=>y)/Object.keys(v).length})),md=Math.max(...dd.map(x=>x.a),1);
+  $('lgByDay').innerHTML=dd.map(x=>`<div class="hbar"><span>${x.k}</span><div class="t" style="width:${100*x.a/md}%;background:${x.k==='Normal day'?'var(--grey)':'var(--chili)'}"></div><span class="v">${fmt(x.a,1)} kg</span></div>`).join('');
+  const nd=L.filter(x=>x.day==='Normal day'),src=nd.length?nd:L,ag={};
+  for(const x of src){const k=x.meal+'|'+x.item,pk=plateKg(x.meal,x.item);(ag[k]=ag[k]||{e:[],c:[]});ag[k].e.push(x.plates-x.left/pk);ag[k].c.push(x.plates)}
+  $('lgSuggest').innerHTML=`<thead><tr><th>Meal</th><th>Item</th><th class="num">Usually prepared</th><th class="num">Actually eaten</th><th class="num">Suggested</th><th class="num">Saving</th></tr></thead><tbody>`+Object.entries(ag).map(([k,v])=>{const [m,i]=k.split('|'),c=sum(v.c,y=>y)/v.c.length,e=sum(v.e,y=>y)/v.e.length,sg=Math.ceil(e*1.1);
+    return `<tr><td>${m}</td><td>${i}</td><td class="num">${fmt(c)} plates</td><td class="num">${fmt(e)}</td><td class="num"><b>${fmt(sg)}</b></td><td class="num ${c-sg>0?'up':''}">${c-sg>0?fmt(c-sg)+' plates':'—'}</td></tr>`}).join('')+'</tbody>';
+}
+function lgLeft(){const how=document.querySelector('#lgHow .chip[aria-pressed=true]').dataset.h;
+  if(how==='kg')return +$('lgKg').value||0;const f=+document.querySelector('#lgFill .chip[aria-pressed=true]').dataset.v;return +$('lgVol').value*f*DENS}
+function bindLogger(){
+  $('lgDate').value=iso(new Date());
+  $('lgMeal').innerHTML=MEALS.map(m=>`<option>${m}</option>`).join('');
+  const setI=()=>{$('lgItem').innerHTML=lgItems($('lgMeal').value).map(x=>`<option>${x}</option>`).join('')};setI();$('lgMeal').addEventListener('change',setI);
+  const grp=(id,cb)=>document.querySelectorAll(`#${id} .chip`).forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll(`#${id} .chip`).forEach(x=>x.setAttribute('aria-pressed',x===b));cb&&cb(b)}));
+  grp('lgHow',b=>{$('lgVessel').hidden=b.dataset.h!=='vessel';$('lgKgBox').hidden=b.dataset.h==='vessel'});grp('lgFill');
+  $('lgForm').addEventListener('submit',e=>{e.preventDefault();const x={date:$('lgDate').value,meal:$('lgMeal').value,item:$('lgItem').value,plates:+$('lgCooked').value||0,left:+lgLeft().toFixed(2),day:$('lgDay').value};
+    LOG.push(x);store.set('zp_kitchen_log',LOG);$('lgMsg').textContent=`Saved: ${x.item}, ${x.plates} plates, ${x.left} kg left.`;renderLogger()});
+  $('lgSample').addEventListener('click',()=>{seed=99;const t=new Date();LOG=[];
+    for(let i=7;i>=1;i--){const d=new Date(t);d.setDate(t.getDate()-i);const wk=d.getDay()%6===0,day=wk?'Weekend':'Normal day';
+      for(const m of MEALS)for(const it of lgItems(m)){const pk=plateKg(m,it),usual=Math.round(D.usual[`${m}|${it==='Curry of the day'?'curry':it}`]/pk),eat=usual*(wk?.62:.86)*(1+.12*randn());
+        LOG.push({date:iso(d),meal:m,item:it,plates:usual,left:+Math.max(0,(usual-eat)*pk).toFixed(2),day})}}
+    store.set('zp_kitchen_log',LOG);$('lgMsg').textContent='Loaded a sample week (generated, for demonstration).';renderLogger()});
+  $('lgClear').addEventListener('click',()=>{LOG=[];store.set('zp_kitchen_log',LOG);renderLogger()});
+  $('lgCopy').addEventListener('click',async()=>{const csv='date,meal,item,plates_cooked,leftover_kg,day_type\n'+LOG.map(x=>[x.date,x.meal,x.item,x.plates,x.left,x.day].join(',')).join('\n');
+    try{await navigator.clipboard.writeText(csv);$('lgMsg').textContent='Copied. Paste into Excel, or save as data/kitchen_log.csv for the model.'}catch(e){$('lgMsg').textContent='The browser blocked copying.'}});
+  $('lgImport').addEventListener('click',()=>{const rows=$('lgPaste').value.trim().split(/\r?\n/).filter(r=>r&&!/^date/i.test(r));let n=0;
+    for(const r of rows){const c=r.split(/,|\t/).map(x=>x.trim());if(c.length<6||!D.cfg.items[c[1]])continue;LOG.push({date:c[0],meal:c[1],item:c[2],plates:+c[3]||0,left:+c[4]||0,day:c[5]});n++}
+    store.set('zp_kitchen_log',LOG);$('lgMsg').textContent=`Imported ${n} rows.`;renderLogger()});
+}
+
+/* ---------- why ---------- */
+function renderWhy(){
+  const rows=[['Predicts demand before cooking','p','n','n','y'],['Works without every student booking','y','n','y','y'],['Fits pay-per-item canteens','y','p','y','y'],['No extra hardware (phone only)','n','y','y','y'],['Adjusts during service','n','n','n','y'],['Redistributes surplus with a safety timer','n','n','p','y'],['Explains every number','p','n','n','y'],['Built for Indian campus menus','n','y','y','y'],['Multi-college pickup network with a transfer station','n','n','p','y']];
+  const lab={y:'Yes',n:'No',p:'Partly'};
+  $('cmp').innerHTML=`<thead><tr><th>Capability</th><th>Smart-bin trackers</th><th>Mess pre-booking apps</th><th>Food-rescue networks</th><th class="zp">ZeroPlate</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map((v,i)=>`<td class="${v} ${i===3?'zp':''}">${lab[v]}</td>`).join('')}</tr>`).join('')+'</tbody>';
+}
+/* ---------- live weather (works where the page may fetch: the GitHub Pages site) ---------- */
+async function loadWeather(){
+  try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),4000);
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${D.campus[0]}&longitude=${D.campus[1]}&daily=temperature_2m_max,precipitation_sum&timezone=Asia%2FKolkata&forecast_days=14`,{signal:ctl.signal});
+    const j=await r.json();WX={};j.daily.time.forEach((t,i)=>WX[t]={tmax:j.daily.temperature_2m_max[i],rain:j.daily.precipitation_sum[i]||0});
+    applyCalendar();renderForecast();renderCommand();
+  }catch(e){WX=null}
+}
+
+
+/* ---------- Food & Distribution Point + collection network ---------- */
+const NET={
+  colleges:[{id:'MGIT',name:'MGIT, Gandipet',lat:17.3911,lon:78.3221},{id:'CMR',name:'CMR, Kandlakoya',lat:17.5959,lon:78.4869},{id:'PEC',name:'Pallavi Engg. College, Kuntloor',lat:17.3608,lon:78.6115}],
+  hub:{name:'Transfer station (sample)',lat:17.4033,lon:78.4627},
+  homes:[{name:'Old-age home (sample), Mehdipatnam',lat:17.3945,lon:78.4386,cap:30,type:'Old-age home'},{name:'Night shelter (sample), Secunderabad',lat:17.4399,lon:78.4983,cap:45,type:'Shelter'},
+         {name:'Children\'s home (sample), Uppal',lat:17.4058,lon:78.5591,cap:25,type:'Children\'s home'},{name:'Food bank (sample), Kukatpally',lat:17.4948,lon:78.3996,cap:60,type:'NGO'}]
+};
+const SPEED=22,HANDLE=10; // km/h in city traffic, minutes per stop
+const km=(a,b)=>{const r=6371,p1=a.lat*Math.PI/180,p2=b.lat*Math.PI/180,dp=p2-p1,dl=(b.lon-a.lon)*Math.PI/180,x=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*r*Math.asin(Math.sqrt(x))*1.3}; // ×1.3 road factor
+const mins=d=>d/SPEED*60;
+let PT=store.get('zp_point',null);
+function ptDefault(){const now=Date.now();return{college:'MGIT',seq:3,batches:[
+  {code:'CMR-01',college:'CMR',item:'Meals',kg:22,cooked:now-50*60000,safe:240,status:0},
+  {code:'PEC-01',college:'PEC',item:'Biryani',kg:15,cooked:now-35*60000,safe:240,status:0},
+  {code:'MGIT-01',college:'MGIT',item:'Roti',kg:9,cooked:now-70*60000,safe:240,status:0}],plan:null}}
+if(!PT)PT=ptDefault();
+const ST=['Packed','Picked up','At transfer station','Delivered'];
+const colOf=id=>NET.colleges.find(c=>c.id===id)||NET.colleges[0];
+function leftMin(b){return Math.round(b.safe-(Date.now()-b.cooked)/60000)}
+function decide(b){
+  const c=colOf(b.college),left=leftMin(b);if(left<=0)return{type:'Compost',why:'Safe time is over.'};
+  const near=NET.homes.slice().sort((a,z)=>km(c,a)-km(c,z))[0],tDirect=mins(km(c,near))+HANDLE;
+  const viaHome=NET.homes.slice().sort((a,z)=>km(NET.hub,a)-km(NET.hub,z))[0],tHub=mins(km(c,NET.hub))+mins(km(NET.hub,viaHome))+3*HANDLE;
+  if(tHub+15<=left)return{type:'Via transfer station',to:viaHome,t:tHub,why:`${fmt(tHub)} min via the station, ${fmt(left)} min of safe time left, so it's combined with other colleges' food.`};
+  if(tDirect+10<=left)return{type:'Direct',to:near,t:tDirect,why:`Only ${fmt(left)} min left, so it goes straight to the nearest home (${fmt(tDirect)} min).`};
+  return{type:'Compost',why:`${fmt(left)} min left isn't enough to deliver safely.`};
+}
+function savePT(){store.set('zp_point',PT)}
+function renderPoint(){
+  const name=PT.college.trim()||'Campus';$('ptCollege').value=PT.college;$('ptName').textContent=`${name} Food & Distribution Point`;
+  document.querySelectorAll('[data-v=point]').forEach(a=>a.textContent=`${name} Food & Distribution`);
+  $('ptBannerT').textContent=`${name} Food & Distribution Point`;
+  {const r=PT.batches.filter(b=>b.status<3&&decide(b).type!=='Compost');$('ptBannerS').textContent=`${fmt(sum(r,b=>b.kg),1)} kg of packed good food ready for NGOs and old-age homes, from ${new Set(r.map(b=>b.college)).size} colleges`;}
+  const mine=PT.batches.filter(b=>b.college===NET.colleges[0].id||b.mine),all=PT.batches,ready=all.filter(b=>b.status<3&&decide(b).type!=='Compost');
+  $('ptKpis').innerHTML=[[fmt(sum(ready,b=>b.kg),1)+' kg','ready across the network'],[fmt(sum(ready,b=>b.kg)/D.cfg.kgMeal),'meals ready'],[String(new Set(ready.map(b=>b.college)).size),'colleges with food waiting'],[fmt(sum(all.filter(b=>b.status===3),b=>b.kg),1)+' kg','delivered so far']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('ptShelf').innerHTML=all.length?`<thead><tr><th>Label</th><th>Food</th><th class="num">kg</th><th class="num">Safe for</th><th>Route</th><th>Status</th></tr></thead><tbody>`+all.map(b=>{const d=decide(b),l=leftMin(b);
+    return `<tr><td><span class="lbl">${b.code}</span><br><span class="muted">${colOf(b.college).name}</span></td><td>${b.item}</td><td class="num">${fmt(b.kg,1)}</td>
+    <td class="num"><span class="timer ${l<45?'down':''}">${b.status===3?'—':l<=0?'expired':Math.floor(l/60)+'h '+String(l%60).padStart(2,'0')+'m'}</span></td>
+    <td><span class="pill ${d.type==='Compost'?'p-bad':d.type==='Direct'?'p-warn':'p-good'}">${d.type}</span><br><span class="muted">${d.to?d.to.name:''}</span></td>
+    <td><div class="pipe">${ST.map((x,i)=>`<span class="${i<=b.status?'on':''}">${x}</span>`).join('')}</div></td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="muted">Nothing on the shelf.</td></tr></tbody>';
+  renderPlan();drawPtMap();
+}
+function planRun(){
+  const ready=PT.batches.filter(b=>b.status===0&&leftMin(b)>0);
+  let hubB=ready.filter(b=>decide(b).type==='Via transfer station'),plan=null;
+  for(let iter=0;iter<6;iter++){
+    // One delivery partner per college collects in parallel; loads meet at the transfer station.
+    const cols=[...new Set(hubB.map(b=>b.college))].map(colOf);
+    const legs=cols.map(c=>({c,t:mins(km(c,NET.hub))+HANDLE}));const arrive=legs.length?Math.max(...legs.map(l=>l.t))+HANDLE:0;
+    let load=sum(hubB,b=>b.kg),t=arrive,cur=NET.hub;const drops=[];
+    for(const h of NET.homes.slice().sort((x,z)=>km(NET.hub,x)-km(NET.hub,z))){if(load<=0.05)break;const give=Math.min(h.cap,load);t+=mins(km(cur,h))+HANDLE;drops.push({to:h,kg:give,t});load-=give;cur=h}
+    const last=drops.length?drops[drops.length-1].t:0;
+    const late=hubB.filter(b=>leftMin(b)<last+10);
+    plan={legs,arrive,drops,kg:sum(hubB,b=>b.kg),late:[]};
+    if(!late.length)break;hubB=hubB.filter(b=>!late.includes(b));plan.late=late;
+  }
+  const direct=ready.filter(b=>!hubB.includes(b)&&decide(b).type!=='Compost').map(b=>{const c=colOf(b.college),to=NET.homes.slice().sort((x,z)=>km(c,x)-km(c,z))[0];return{b,to,t:mins(km(c,to))+HANDLE}});
+  PT.plan={...plan,direct,hubCodes:hubB.map(b=>b.code)};savePT();renderPoint();
+}
+function renderPlan(){
+  const p=PT.plan;if(!p||!p.legs){$('ptPlan').innerHTML='<p class="muted" style="margin:10px 0 0">Click "Plan tonight\'s pickup run" to route the delivery partners.</p>';return}
+  const tt=m=>new Date(Date.now()+m*60000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  $('ptPlan').innerHTML=`<h3 style="margin-top:14px">Pickup run: ${fmt(p.kg,1)} kg, ${fmt(p.kg/D.cfg.kgMeal)} meals</h3>
+   <p class="muted" style="margin:4px 0 8px">Delivery partners collect from every college at the same time; loads meet at the transfer station, then one van delivers.</p>
+   <div class="route">${p.legs.map(l=>`<span>${l.c.name} → station <i>${fmt(l.t)} min</i></span>`).join('')}</div>
+   <div class="route" style="margin-top:6px"><span><b>Transfer station</b> <i>${tt(p.arrive)}</i></span>${p.drops.map(d=>`<i>→</i><span>${d.to.name.replace(' (sample)','')}: ${fmt(d.kg,1)} kg <i>${tt(d.t)}</i></span>`).join('')}</div>
+   ${p.direct.length?`<p class="muted" style="margin:10px 0 0"><b>Direct</b> (not enough safe time for the station): ${p.direct.map(x=>`${x.b.code} → ${x.to.name.replace(' (sample)','')} by ${tt(x.t)}`).join(' · ')}</p>`:''}
+   <p class="muted" style="margin:6px 0 0">Every batch arrives before its safe-until time. One van does the final deliveries instead of ${p.legs.length} separate trips.</p>`;
+}
+function drawPtMap(){
+  const s=$('ptMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const pts=[...NET.colleges,NET.hub,...NET.homes],la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon),pad=56;
+  const x=v=>pad+(v-Math.min(...lo))/(Math.max(...lo)-Math.min(...lo))*(W-2*pad),y=v=>H-pad-(v-Math.min(...la))/(Math.max(...la)-Math.min(...la))*(H-2*pad);
+  let g=`<rect width="${W}" height="${H}" rx="14" fill="var(--bg)" stroke="var(--line)"/>`;const p=PT.plan;
+  if(p&&p.legs&&p.legs.length){for(const l of p.legs)g+=`<line x1="${x(l.c.lon)}" y1="${y(l.c.lat)}" x2="${x(NET.hub.lon)}" y2="${y(NET.hub.lat)}" stroke="var(--leaf)" stroke-width="3" stroke-dasharray="7 5"/>`;
+    let cur=NET.hub;for(const d of p.drops){g+=`<line x1="${x(cur.lon)}" y1="${y(cur.lat)}" x2="${x(d.to.lon)}" y2="${y(d.to.lat)}" stroke="var(--sky)" stroke-width="3"/>`;cur=d.to}}
+  else for(const c of NET.colleges)g+=`<line x1="${x(c.lon)}" y1="${y(c.lat)}" x2="${x(NET.hub.lon)}" y2="${y(NET.hub.lat)}" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 5"/>`;
+  const lab=(px,py,t,sub,bold)=>{const left=px>W*.62;return `<text x="${px+(left?-14:14)}" y="${py-2}" text-anchor="${left?'end':'start'}" font-size="13" font-weight="${bold?700:500}" fill="var(--ink)">${W<500?t.split(/[ ,(]/)[0]:t}</text>${sub?`<text x="${px+(left?-14:14)}" y="${py+14}" text-anchor="${left?'end':'start'}" font-size="12" fill="var(--mute)">${sub}</text>`:''}`};
+  for(const c of NET.colleges){const kg=sum(PT.batches.filter(b=>b.college===c.id&&b.status===0),b=>b.kg);g+=`<circle cx="${x(c.lon)}" cy="${y(c.lat)}" r="11" fill="var(--leaf)"/>`+lab(x(c.lon),y(c.lat),c.id==='MGIT'?(PT.college||'MGIT')+' point':c.name,kg?fmt(kg,1)+' kg ready':'',c.id==='MGIT')}
+  g+=`<rect x="${x(NET.hub.lon)-11}" y="${y(NET.hub.lat)-11}" width="22" height="22" rx="4" fill="var(--tur)"/>`+lab(x(NET.hub.lon),y(NET.hub.lat),'Transfer station','combine loads',true);
+  for(const h of NET.homes)g+=`<circle cx="${x(h.lon)}" cy="${y(h.lat)}" r="8" fill="var(--sky)"/>`+lab(x(h.lon),y(h.lat),h.type,`takes up to ${h.cap} kg`);
+  s.innerHTML=g;
+}
+function bindPoint(){
+  $('ptMeal').innerHTML=MEALS.map(m=>`<option${m==='Lunch'?' selected':''}>${m}</option>`).join('');
+  const setI=()=>{$('ptItem').innerHTML=dishList($('ptMeal').value).map(x=>`<option>${x}</option>`).join('')};setI();$('ptMeal').addEventListener('change',setI);
+  $('ptCollege').addEventListener('input',()=>{PT.college=$('ptCollege').value;savePT();renderPoint()});
+  $('ptForm').addEventListener('submit',e=>{e.preventDefault();
+    if([...document.querySelectorAll('#ptForm .ck')].some(c=>!c.checked)){$('ptMsg').textContent='Tick every safety check before adding food to the shelf.';return}
+    const ago=+$('ptAgo').value||0,safe=+$('ptBox').value;if(ago>=safe){$('ptMsg').textContent='This food is past its safe time. Send it to compost.';return}
+    const pre=(PT.college.trim()||'CAMPUS').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6),code=`${pre}-${String(++PT.seq).padStart(2,'0')}`;
+    PT.batches.push({code,college:'MGIT',mine:true,item:$('ptItem').value,kg:+$('ptKg').value||0,cooked:Date.now()-ago*60000,safe,status:0});
+    PT.plan=null;savePT();document.querySelectorAll('#ptForm .ck').forEach(c=>c.checked=false);$('ptMsg').textContent=`Labelled ${code} and added to the shelf.`;renderPoint();renderCommand()});
+  $('ptRun').addEventListener('click',planRun);
+  $('ptAdvance').addEventListener('click',()=>{for(const b of PT.batches){if(b.status<3&&decide(b).type!=='Compost')b.status++}savePT();renderPoint()});
+  $('ptReset').addEventListener('click',()=>{PT=ptDefault();savePT();renderPoint()});
+  setInterval(()=>{if(!$('v-point').hidden)renderPoint()},30000);
+}
+
+
+/* ---------- live food delivery: golden-window dispatch ---------- */
+const DV_PLACES={
+  point:{name:'MGIT Food Point',lat:17.3911,lon:78.3221},
+  homes:[{name:'Old-age home (sample), Narsingi',kind:'Old-age home',lat:17.3870,lon:78.3570,cap:25},
+         {name:'Orphanage (sample), Kokapet',kind:'Orphanage',lat:17.3990,lon:78.3380,cap:20},
+         {name:'Old-age home (sample), Manikonda',kind:'Old-age home',lat:17.4040,lon:78.3860,cap:30},
+         {name:'Orphanage (sample), Bandlaguda',kind:'Orphanage',lat:17.3650,lon:78.3990,cap:25}],
+  vehicles:[{id:'ZP-V1',type:'Electric auto',lat:17.4330,lon:78.3400,cap:60},
+            {id:'ZP-V2',type:'Mini van',lat:17.3780,lon:78.3820,cap:150},
+            {id:'ZP-V3',type:'Electric auto',lat:17.4450,lon:78.3700,cap:60,busy:true}]
+};
+const DV_SPEED=20,DV_LOAD=8,DV_DROP=6; // km/h in city traffic, minutes to load and to hand over
+let DV=null,dvTimer=null;
+const dvKm=(a,b)=>km(a,b); // road distance estimate (haversine × 1.3)
+const dvMin=(a,b)=>dvKm(a,b)/DV_SPEED*60;
+function dvBatches(){return PT.batches.filter(b=>(b.college==='MGIT'||b.mine)&&b.status===0&&decide(b).type!=='Compost')}
+/* Road network: a city grid (main roads every 4th street) built around the campus.
+   Fastest paths by Dijkstra; travel times from road speeds; congestion at a junction in peak hour. */
+const LAT0=17.40,LON0=78.36,KX=111.32*Math.cos(LAT0*Math.PI/180),KY=110.57;
+const toXY=p=>({x:(p.lon-LON0)*KX,y:(p.lat-LAT0)*KY});
+const JAM={lat:17.3925,lon:78.3475,r:0.95,name:'Narsingi–Kokapet junction'};
+let RG=null;S.peak=false;
+function buildRoads(){
+  const pts=[DV_PLACES.point,...DV_PLACES.homes,...DV_PLACES.vehicles].map(toXY),STEP=.6;
+  const x0=Math.min(...pts.map(p=>p.x))-1.2,x1=Math.max(...pts.map(p=>p.x))+1.2,y0=Math.min(...pts.map(p=>p.y))-1.2,y1=Math.max(...pts.map(p=>p.y))+1.2;
+  const nx=Math.round((x1-x0)/STEP)+1,ny=Math.round((y1-y0)/STEP)+1,nodes=[],adj=[],edges=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){nodes.push({x:x0+i*STEP,y:y0+j*STEP,i,j});adj.push([])}
+  const jm=toXY(JAM);
+  const add=(a,b,main)=>{const A=nodes[a],B=nodes[b],len=Math.hypot(A.x-B.x,A.y-B.y),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,jam=Math.hypot(mx-jm.x,my-jm.y)<JAM.r;
+    const e={a,b,len,main,jam};edges.push(e);adj[a].push(e);adj[b].push(e)};
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const id=j*nx+i;if(i<nx-1)add(id,id+1,j%4===0);if(j<ny-1)add(id,id+nx,i%4===0)}
+  // a diagonal expressway, like the city's ring road
+  for(let k=0;k<Math.min(nx,ny)-1;k++){const a=k*nx+k,b=(k+1)*nx+k+1;const e={a,b,len:Math.hypot(STEP,STEP),main:2,jam:false};edges.push(e);adj[a].push(e);adj[b].push(e)}
+  RG={nodes,adj,edges,nx,ny,STEP};
+  // seeded buildings in blocks away from roads and places
+  seed=4242;RG.blds=[];const places=pts;
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){if(rnd()<.52)continue;const cx=x0+(i+.5)*STEP,cy=y0+(j+.5)*STEP;
+    if(places.some(p=>Math.hypot(p.x-cx,p.y-cy)<.45))continue;const w=.16+rnd()*.2,d=.16+rnd()*.2,h=.06+Math.pow(rnd(),2)*.36;
+    RG.blds.push({x:cx+(rnd()-.5)*.15,y:cy+(rnd()-.5)*.15,w,d,h})}
+}
+const speedOf=e=>e.main===2?45:e.main?35:18;
+const edgeMin=e=>(S.peak&&e.jam?e.len/6:e.len/speedOf(e))*60;
+function snap(p){const q=toXY(p);let best=0,bd=1e9;RG.nodes.forEach((n,k)=>{const d=Math.hypot(n.x-q.x,n.y-q.y);if(d<bd){bd=d;best=k}});return{k:best,d:bd,q}}
+function road(a,b){ // fastest road path between two places
+  const A=snap(a),B=snap(b),N=RG.nodes.length,dist=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),pe=new Array(N),done=new Uint8Array(N);
+  dist[A.k]=0;
+  for(let it=0;it<N;it++){let u=-1,bd=Infinity;for(let k=0;k<N;k++)if(!done[k]&&dist[k]<bd){bd=dist[k];u=k}if(u<0||u===B.k)break;done[u]=1;
+    for(const e of RG.adj[u]){const v=e.a===u?e.b:e.a,nd=dist[u]+edgeMin(e);if(nd<dist[v]){dist[v]=nd;prev[v]=u;pe[v]=e}}}
+  const path=[B.q];let k=B.k,km_=0;const used=[];while(k!==-1){path.push(RG.nodes[k]);if(pe[k]){km_+=pe[k].len;used.push(pe[k])}k=prev[k]}path.push(A.q);path.reverse();
+  const access=(A.d+B.d)/18*60;return{path,min:dist[B.k]+access,km:km_+A.d+B.d,jam:used.some(e=>e.jam)}
+}
+let ROADCACHE={};
+const roadC=(a,b)=>{const k=`${a.lat},${a.lon}|${b.lat},${b.lon}|${S.peak}`;return ROADCACHE[k]||(ROADCACHE[k]=road(a,b))};
+function dvOptions(b){
+  if(!RG)buildRoads();
+  const P=DV_PLACES.point,free=DV_PLACES.vehicles.filter(v=>!v.busy),fits=free.filter(v=>v.cap>=b.kg);
+  const near=k=>DV_PLACES.homes.filter(h=>h.kind===k).sort((x,z)=>roadC(P,x).min-roadC(P,z).min)[0];
+  const H=[near('Old-age home'),near('Orphanage')],opts=[];
+  for(const v of (fits.length?fits:free))for(const order of [[H[0],H[1]],[H[1],H[0]]]){
+    const legs=[roadC(v,P),roadC(P,order[0]),roadC(order[0],order[1])],t=sum(legs,l=>l.min)+DV_LOAD+2*DV_DROP;
+    opts.push({v,order,legs,t,km:sum(legs,l=>l.km),jam:legs.some(l=>l.jam)})}
+  opts.sort((x,z)=>x.t-z.t);
+  // what a dispatcher without ZeroPlate would do: closest vehicle as the crow flies, old-age home first, no traffic awareness
+  const crow=(fits.length?fits:free).slice().sort((x,z)=>dvKm(x,P)-dvKm(z,P))[0],nv=opts.find(o=>o.v===crow&&o.order[0].kind==='Old-age home');
+  return{opts,best:opts[0],naive:nv||opts[opts.length-1]};
+}
+function dvPlan(b){
+  const O=dvOptions(b),o=O.best,P=DV_PLACES.point;
+  let left=b.kg;const drops=o.order.map((h,i)=>{const give=i===1?Math.round(left*10)/10:Math.min(h.cap,Math.round(b.kg/2*10)/10);left-=give;return{h,kg:give}});
+  if(drops[1].kg>drops[1].h.cap){const ex=drops[1].kg-drops[1].h.cap;drops[1].kg=drops[1].h.cap;drops[0].kg+=ex}
+  const ev=[],legs=[];let t=0;
+  ev.push({t:0,txt:`${o.v.id} (${o.v.type}) assigned: fastest of ${O.opts.length} options`,at:o.v});
+  legs.push({t0:0,t1:o.legs[0].min,path:o.legs[0].path});t+=o.legs[0].min;
+  ev.push({t,txt:`Arrived at ${P.name} · ${fmt(o.legs[0].km,1)} km by road`,at:P});
+  t+=DV_LOAD;ev.push({t,txt:`Loaded ${fmt(b.kg,1)} kg (${b.code}), sealed boxes checked`,at:P});
+  o.order.forEach((h,i)=>{const L=o.legs[i+1];legs.push({t0:t,t1:t+L.min,path:L.path});t+=L.min;
+    ev.push({t,txt:`Arrived at ${h.name.replace(' (sample)','')} · ${fmt(L.km,1)} km${S.peak&&L.jam?' (through traffic)':''}`,at:h});
+    t+=DV_DROP;ev.push({t,txt:`Handed over ${fmt(drops[i].kg,1)} kg ≈ ${fmt(drops[i].kg/D.cfg.kgMeal)} meals, receipt signed`,at:h,drop:drops[i]})});
+  return{b,veh:o.v,drops,ev,legs,route:[o.v,P,...o.order],total:t,t:0,startLeft:leftMin(b),receipts:[],O};
+}
+function dvPos(){ // vehicle position (x,y in km) along the road path at DV.t
+  if(!DV)return null;if(DV.real){const r=realPos(DV);return toXY({lat:r.lat,lon:r.lon})}let L=DV.legs.find(l=>DV.t>=l.t0&&DV.t<=l.t1);
+  if(!L){const last=DV.legs.filter(l=>DV.t>l.t1).pop();if(!last)return toXY(DV.veh);const p=last.path[last.path.length-1];return{x:p.x,y:p.y}}
+  const P=L.path,seg=[];let tot=0;for(let i=1;i<P.length;i++){const d=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);seg.push(d);tot+=d}
+  let want=tot*(DV.t-L.t0)/Math.max(L.t1-L.t0,1e-6);for(let i=1;i<P.length;i++){if(want<=seg[i-1]){const f=seg[i-1]?want/seg[i-1]:0;return{x:P[i-1].x+(P[i].x-P[i-1].x)*f,y:P[i-1].y+(P[i].y-P[i-1].y)*f}}want-=seg[i-1]}
+  return{x:P[P.length-1].x,y:P[P.length-1].y};
+}
+function renderOpt(plan){
+  if(!plan){$('dvOpt').innerHTML='';$('dvOptK').innerHTML='';return}
+  const O=plan.O,best=O.best,nv=O.naive,save=nv.t-best.t;
+  $('dvOptK').innerHTML=[[fmt(best.t)+' min','optimised trip'],[fmt(nv.t)+' min','without optimisation'],[(save>0.5?fmt(save):'0')+' min','faster · '+fmt(Math.max(nv.km-best.km,0),1)+' km less'],[S.peak?'On':'Off','peak-hour traffic']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('dvOptS').textContent=`${O.opts.length} plans tried on the road network (${DV_PLACES.vehicles.filter(v=>!v.busy).length} free vehicles × 2 visiting orders). "Without optimisation" = nearest vehicle as the crow flies, old-age home first, ignoring traffic.`;
+  $('dvOpt').innerHTML=`<thead><tr><th>Vehicle</th><th>Visiting order</th><th class="num">Road km</th><th class="num">Trip</th><th class="num">Window to spare</th><th></th></tr></thead><tbody>`+O.opts.map(o=>`<tr${o===best?' style="background:light-dark(#e8f4ec,#163021)"':''}><td>${o.v.id} · ${o.v.type}</td><td>MGIT → ${o.order.map(h=>h.kind).join(' → ')}${S.peak&&o.jam?' <span class="pill p-bad">through jam</span>':''}</td><td class="num">${fmt(o.km,1)}</td><td class="num">${fmt(o.t)} min</td><td class="num">${fmt(plan.startLeft-o.t)} min</td><td>${o===best?'<span class="pill p-good">Chosen</span>':o===nv?'<span class="pill p-warn">Usual pick</span>':''}</td></tr>`).join('')+'</tbody>';
+}
+function renderDelivery(){
+  const bs=DV?[DV.b,...dvBatches().filter(x=>x.code!==DV.b.code)]:dvBatches(),sel=$('dvBatch'),keep=sel.value;
+  sel.innerHTML=bs.length?bs.map(b=>`<option value="${b.code}">${b.code} · ${b.item} · ${fmt(b.kg,1)} kg</option>`).join(''):'<option value="">No packed MGIT batch: pack one at the food point</option>';
+  if(DV)sel.value=DV.b.code;else if(keep&&bs.some(b=>b.code===keep))sel.value=keep;
+  const b=DV?DV.b:bs.find(x=>x.code===sel.value);
+  $('dvBatchInfo').textContent=b?`Cooked ${fmt((Date.now()-b.cooked)/60000)} min ago · golden window ${b.safe/60} h from cooking`:'';
+  const P=DV_PLACES.point,pick=DV?DV.veh.id:(b?dvPlan(b).veh.id:'');
+  if(!RG)buildRoads();
+  $('dvVehicles').innerHTML=DV_PLACES.vehicles.slice().sort((x,z)=>roadC(x,P).min-roadC(z,P).min).map(v=>`<div class="veh ${v.id===pick?'pick':''}"><span><b>${v.id}</b> · ${v.type} · carries ${v.cap} kg<br><span class="muted">${fmt(roadC(v,P).km,1)} km by road · about ${fmt(roadC(v,P).min)} min to MGIT</span></span><span class="pill ${v.busy?'p-bad':v.id===pick?'p-good':'p-info'}">${v.busy?'On another trip':v.id===pick?'Assigned':'Available'}</span></div>`).join('');
+  $('dvGo').disabled=!b||!!DV;$('dvPeak').disabled=!!DV;
+  let plan=DV;
+  if(!plan&&b){const rk=b.code+'|'+S.peak;if(REAL.ready&&!REAL.routeFail){if(REAL.plans[rk])plan=REAL.plans[rk];else{realPlan(b).then(()=>renderDelivery()).catch(()=>renderDelivery())}}if(!plan)plan=dvPlan(b)}
+  if(!plan){$('dvLeft').textContent='--';$('dvEta').textContent='--';$('dvMeals').textContent='--';$('dvTL').innerHTML='';drawDv();return}
+  const now=DV?DV.t:0,left=Math.round(plan.startLeft-now),margin=plan.startLeft-plan.total;
+  $('dvLeft').textContent=left>0?`${Math.floor(left/60)}h ${String(left%60).padStart(2,'0')}m`:'Closed';
+  $('dvGW').className='gw '+(margin<15?'red':margin<45?'amber':'');
+  const done=DV&&DV.t>=DV.total;
+  $('dvEta').textContent=done?'Delivered':`${fmt(Math.max(plan.total-now,0))} min`;
+  $('dvEtaL').textContent=done?`with ${fmt(margin)} min of the window to spare`:`to last delivery · ${fmt(margin)} min to spare`;
+  $('dvMeals').textContent=fmt(sum(plan.drops,d=>d.kg)/D.cfg.kgMeal);
+  const clock=m=>new Date((DV?DV.start:Date.now())+m*60000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  $('dvTL').innerHTML=plan.ev.map((e,i)=>{const st=!DV?'':now>=e.t?'done':(i===0||now>=plan.ev[i-1].t)?'now':'';return `<li class="${st}"><time>${clock(e.t)}</time><i></i><span>${e.txt}</span></li>`}).join('')+
+    `<li class="${done?'done':''}"><time>${clock(plan.startLeft)}</time><i></i><span>Golden window closes: food must be delivered before this</span></li>`;
+  $('dvMapT').textContent=DV?(done?'Trip complete':`${DV.veh.id} on the way`):`Optimised route: ${plan.veh.id} → MGIT → ${plan.drops.map(d=>d.h.kind.toLowerCase()).join(' → ')}`;
+  renderOpt(plan);
+  if(plan&&!plan.real){const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`}
+  if(REAL.ready&&$('dvReal').getAttribute('aria-pressed')==='true'){drawReal(plan)}else drawDv(plan);
+}
+let CAM={rot:-0.55,zoom:1,cx:null,cy:null};
+function drawDv(plan){
+  const s=$('dvMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;if(!RG)buildRoads();
+  const ns=RG.nodes,xs=ns.map(n=>n.x),ys=ns.map(n=>n.y),mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
+  const vp=DV?dvPos():null,follow=$('dvFollow').getAttribute('aria-pressed')==='true'&&DV&&vp;
+  const fx=follow?vp.x*.6+mx*.4:mx,fy=follow?vp.y*.6+my*.4:my;
+  const span=Math.max(...xs)-Math.min(...xs),S0=Math.min(W,H*1.6)/span*0.95*CAM.zoom*(follow?1.15:.82);
+  const cr=Math.cos(CAM.rot),sr=Math.sin(CAM.rot),C30=.866,S30=.5,TILT=.82;
+  const P3=(x,y,z)=>{const X=x-fx,Y=y-fy,xr=X*cr-Y*sr,yr=X*sr+Y*cr;return[W/2+(xr-yr)*C30*S0,H*.55+(xr+yr)*S30*S0*TILT-z*S0*1.2,xr+yr]};
+  const pt=(x,y,z)=>{const p=P3(x,y,z);return p[0].toFixed(1)+','+p[1].toFixed(1)};
+  let g=`<defs><linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="light-dark(#dfeef7,#0c1a24)"/><stop offset="1" stop-color="light-dark(#f4f8f5,#101a14)"/></linearGradient>
+   <filter id="glow"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+   <rect width="${W}" height="${H}" rx="14" fill="url(#gsky)"/>`;
+  const X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
+  g+=`<polygon points="${pt(X0,Y0,0)} ${pt(X1,Y0,0)} ${pt(X1,Y1,0)} ${pt(X0,Y1,0)}" fill="light-dark(#e9efe6,#18241c)" stroke="var(--line)"/>`;
+  // roads
+  let roads='';for(const e of RG.edges){const A=ns[e.a],B=ns[e.b],jam=S.peak&&e.jam;const w=(e.main===2?5:e.main?3.4:1.4)*Math.min(S0/40,1.6);
+    roads+=`<line x1="${P3(A.x,A.y,0)[0]}" y1="${P3(A.x,A.y,0)[1]}" x2="${P3(B.x,B.y,0)[0]}" y2="${P3(B.x,B.y,0)[1]}" stroke="${jam?'var(--chili)':e.main?'#8a96a8':'light-dark(#c9d2cc,#2c3a31)'}" stroke-width="${w}" stroke-linecap="round" opacity="${jam?.9:1}"/>`}
+  g+=roads;
+  if(S.peak){const j=toXY(JAM),p=P3(j.x,j.y,0);g+=`<circle cx="${p[0]}" cy="${p[1]}" r="${JAM.r*S0*.75}" fill="var(--chili)" opacity=".10"/>`}
+  // route: planned (yellow) and driven (green)
+  if(plan&&plan.real){for(const L of plan.legs)g+=`<polyline points="${L.coords.map(c=>{const q=toXY({lon:c[0],lat:c[1]});return pt(q.x,q.y,.01)}).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="5" opacity=".9"/>`}
+  else if(plan){const legs=plan.legs||(DV&&DV.legs)||[];for(const L of legs)g+=`<polyline points="${L.path.map(p=>pt(p.x,p.y,.01)).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="5" stroke-linejoin="round" stroke-dasharray="9 7" filter="url(#glow)" opacity=".95"/>`;
+    if(DV){for(const L of DV.legs){if(DV.t<=L.t0)continue;const P=L.path;let pts=[P[0]];if(DV.t>=L.t1)pts=P;else{const cur=dvPos();const segs=[];let tot=0;for(let i=1;i<P.length;i++){const d=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);segs.push(d);tot+=d}
+        let want=tot*(DV.t-L.t0)/(L.t1-L.t0);for(let i=1;i<P.length;i++){if(want>segs[i-1]){pts.push(P[i]);want-=segs[i-1]}else break}pts.push(cur)}
+      g+=`<polyline points="${pts.map(p=>pt(p.x,p.y,.02)).join(' ')}" fill="none" stroke="var(--leaf)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`}}}
+  // 3D objects sorted far → near
+  const objs=[];
+  const box=(x,y,w,d,h,top,side1,side2,extra)=>{const c=[[x-w/2,y-d/2],[x+w/2,y-d/2],[x+w/2,y+d/2],[x-w/2,y+d/2]];
+    let out='';const faces=[[0,1,0,-1],[1,2,1,0],[2,3,0,1],[3,0,-1,0]];
+    for(const [a,b,nx,ny] of faces){const vx=nx*cr-ny*sr,vy=nx*sr+ny*cr;if(vx+vy<=0)continue;const shade=vx>vy?side1:side2;
+      out+=`<polygon points="${pt(c[a][0],c[a][1],0)} ${pt(c[b][0],c[b][1],0)} ${pt(c[b][0],c[b][1],h)} ${pt(c[a][0],c[a][1],h)}" fill="${shade}"/>`}
+    out+=`<polygon points="${c.map(q=>pt(q[0],q[1],h)).join(' ')}" fill="${top}"/>`;return out+(extra||'')};
+  for(const b of RG.blds)objs.push({d:P3(b.x,b.y,0)[2],svg:box(b.x,b.y,b.w,b.d,b.h,'light-dark(#f6f4ee,#3a463e)','light-dark(#d9d4c7,#2a332d)','light-dark(#c5bfb0,#232b26)')});
+  const label=(x,y,z,t,sub,col)=>{const p=P3(x,y,z);return `<g><rect x="${p[0]-4}" y="${p[1]-30}" width="${Math.max(t.length,sub.length)*6.9+12}" height="${sub?34:20}" rx="6" fill="var(--bg)" opacity=".92" stroke="${col}"/><text x="${p[0]+2}" y="${p[1]-16}" font-size="12.5" font-weight="700" fill="var(--ink)">${t}</text>${sub?`<text x="${p[0]+2}" y="${p[1]-2}" font-size="11.5" fill="var(--mute)">${sub}</text>`:''}</g>`};
+  const P=toXY(DV_PLACES.point);objs.push({d:P3(P.x,P.y,0)[2],svg:box(P.x,P.y,.34,.34,.62,'#3fae6e','#1d6a3c','#155230',label(P.x,P.y,.7,(PT.college||'MGIT')+' Food Point','pickup','var(--leaf)'))});
+  for(const h of DV_PLACES.homes){const q=toXY(h),on=plan&&plan.drops.some(d=>d.h===h),got=DV&&DV.receipts.find(r=>r.h===h);
+    objs.push({d:P3(q.x,q.y,0)[2],svg:box(q.x,q.y,.26,.26,on?.42:.24,on?'#6ea2ff':'light-dark(#c4d5f2,#2b3b57)',on?'#2563c9':'light-dark(#9fb6dd,#22314a)',on?'#1c4fa3':'light-dark(#8da5cf,#1c293e)',on?label(q.x,q.y,.5,h.kind,got?`received ${fmt(got.kg,1)} kg ✓`:`up to ${h.cap} kg`,'var(--sky)'):'')})}
+  for(const v of DV_PLACES.vehicles){if(DV&&v===DV.veh)continue;const q=toXY(v);objs.push({d:P3(q.x,q.y,0)[2],svg:box(q.x,q.y,.14,.1,.07,v.busy?'#9aa3ad':'#f5c84c','#c99a1c','#a87f12',`<text x="${P3(q.x,q.y,.12)[0]+8}" y="${P3(q.x,q.y,.12)[1]}" font-size="11" fill="var(--mute)">${v.id}${v.busy?' busy':''}</text>`)})}
+  const vq=vp||(plan?toXY(plan.veh):null);
+  if(vq){const id=(DV||plan).veh.id;objs.push({d:P3(vq.x,vq.y,0)[2]+.01,svg:`<ellipse cx="${P3(vq.x,vq.y,0)[0]}" cy="${P3(vq.x,vq.y,0)[1]}" rx="${.2*S0}" ry="${.09*S0}" fill="#000" opacity=".18"/>`+box(vq.x,vq.y,.2,.13,.11,'#ffd34d','#e0a800','#b88a00',label(vq.x,vq.y,.22,id,DV&&DV.t<DV.total?'on the way':'','var(--tur)'))})}
+  objs.sort((a,b)=>a.d-b.d);g+=objs.map(o=>o.svg).join('');
+  if(plan){for(const L of (plan.legs||[]))g+=`<polyline points="${L.path.map(p=>pt(p.x,p.y,.01)).join(' ')}" fill="none" stroke="var(--tur)" stroke-width="2" stroke-dasharray="4 6" opacity=".55"/>`}
+  // compass
+  const N=P3(fx,fy+1,0),O=P3(fx,fy,0),ang=Math.atan2(N[1]-O[1],N[0]-O[0]);
+  g+=`<g transform="translate(${W-42},42)"><circle r="20" fill="var(--bg)" stroke="var(--line)"/><line x1="0" y1="0" x2="${14*Math.cos(ang)}" y2="${14*Math.sin(ang)}" stroke="var(--chili)" stroke-width="3"/><text x="${22*Math.cos(ang)}" y="${22*Math.sin(ang)+4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">N</text></g>`;
+  s.innerHTML=g;
+}
+function currentPlan(){const b=dvBatches().find(x=>x.code===$('dvBatch').value);return b?dvPlan(b):null}
+function dvTick(){
+  if(!DV)return;DV.t=Math.min(DV.t+1,DV.total);
+  for(const e of DV.ev)if(e.drop&&DV.t>=e.t&&!DV.receipts.includes(e.drop)){DV.receipts.push(e.drop);
+    $('dvRec').innerHTML=DV.receipts.map(d=>`<div class="veh pick"><span><b>${d.h.name.replace(' (sample)','')}</b><br><span class="muted">${fmt(d.kg,1)} kg ≈ ${fmt(d.kg/D.cfg.kgMeal)} meals · ${DV.b.item} · batch ${DV.b.code}</span></span><span class="pill p-good">Received</span></div>`).join('')}
+  if(DV.t>=DV.total){clearInterval(dvTimer);dvTimer=null;$('dvPause').disabled=true;const b=PT.batches.find(x=>x.code===DV.b.code);if(b){b.status=3;savePT()}}
+  renderDelivery();
+}
+function bindDelivery(){
+  const fig=$('dvFig');let drag=null;const realOn=()=>REAL.ready&&!$('dvRealMap').hidden;
+  fig.addEventListener('pointerdown',e=>{if(realOn())return;drag={x:e.clientX,r:CAM.rot};fig.setPointerCapture(e.pointerId);fig.style.cursor='grabbing'});
+  fig.addEventListener('pointermove',e=>{if(!drag)return;CAM.rot=drag.r+(e.clientX-drag.x)/220;drawDv(DV||currentPlan())});
+  fig.addEventListener('pointerup',()=>{drag=null;fig.style.cursor='grab'});
+  fig.addEventListener('wheel',e=>{if(realOn())return;e.preventDefault();CAM.zoom=Math.min(2.2,Math.max(.6,CAM.zoom*(e.deltaY<0?1.1:.9)));drawDv(DV||currentPlan())},{passive:false});
+  $('dvRotL').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()-20});CAM.rot-=.35;drawDv(DV||currentPlan())});
+  $('dvRotR').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()+20});CAM.rot+=.35;drawDv(DV||currentPlan())});
+  $('dvFollow').addEventListener('click',()=>{const b=$('dvFollow');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');drawDv(DV||currentPlan())});
+  $('dvTilt').addEventListener('click',()=>{const b=$('dvTilt'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(REAL.map)REAL.map.easeTo({pitch:on?58:0,bearing:on?-20:0,duration:700})});
+  $('dvFit').addEventListener('click',()=>{if(!realOn())return;REAL.fitted=false;$('dvFollow').setAttribute('aria-pressed','false');renderDelivery()});
+  $('dvPeak').addEventListener('click',()=>{if(DV)return;S.peak=!S.peak;$('dvPeak').setAttribute('aria-pressed',S.peak);ROADCACHE={};REAL.fitted=false;renderDelivery()});
+  $('dvReal').addEventListener('click',()=>{const on=$('dvReal').getAttribute('aria-pressed')!=='true';$('dvReal').setAttribute('aria-pressed',on);
+    if(on&&!REAL.map&&!REAL.failed)initRealMap();$('dvRealMap').hidden=!(on&&REAL.ready);$('dvMap').style.visibility=(on&&REAL.ready)?'hidden':'visible';
+    if(REAL.map)REAL.map.resize();renderDelivery()});
+  $('dvBatch').addEventListener('change',()=>{if(!DV)renderDelivery()});
+  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';$('dvFig').scrollIntoView({behavior:'smooth',block:'center'});
+    const pb=PT.batches.find(x=>x.code===b.code);if(pb){pb.status=1;savePT()}
+    dvTimer=setInterval(dvTick,250);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
+  $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,250);$('dvPause').textContent='Pause'}});
+  $('dvReset').addEventListener('click',()=>{clearInterval(dvTimer);dvTimer=null;if(DV){const pb=PT.batches.find(x=>x.code===DV.b.code);if(pb&&pb.status<3){pb.status=0;savePT()}}DV=null;$('dvRec').innerHTML='<p class="muted">No deliveries yet.</p>';$('dvPause').disabled=true;renderDelivery()});
+}
+
+
+/* ---------- real Hyderabad map: MapLibre + OpenStreetMap 3D buildings + OSRM road routing ---------- */
+const REAL={want:true,ready:false,failed:false,map:null,plans:{},pending:{}};
+const TRAFFIC={normal:1.5,peak:2.3}; // OSRM gives free-flow car times; city traffic multiplier (assumption)
+function loadCss(href){const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l)}
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+function realFail(why){REAL.failed=true;REAL.ready=false;$('dvRealMap').hidden=true;$('dvMap').style.visibility='visible';
+  $('dvMode').textContent=`Real map unavailable here (${why}); showing the 3D schematic. The real map works on the hosted GitHub Pages site with internet.`;renderDelivery()}
+async function initRealMap(){
+  if(REAL.map||REAL.failed)return;
+  $('dvMode').textContent='Loading the real Hyderabad map…';
+  try{if(!window.maplibregl){loadCss('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css');
+      await Promise.race([loadScript('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'),new Promise((_,no)=>setTimeout(()=>no('timeout'),7000))])}}
+  catch(e){return realFail('map library blocked or offline')}
+  if(!window.maplibregl)return realFail('map library missing');
+  const P=DV_PLACES.point;let loaded=false;
+  try{
+    $('dvRealMap').hidden=false;
+    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13.4,pitch:58,bearing:-20,maxPitch:75,antialias:true,attributionControl:{compact:true}});
+    REAL.map=m;
+    m.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+    m.addControl(new maplibregl.FullscreenControl(),'top-right');
+    m.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
+    setTimeout(()=>{if(!loaded)realFail('map tiles blocked or offline')},9000);
+    m.on('load',()=>{loaded=true;
+      const empty={type:'FeatureCollection',features:[]};
+      for(const id of ['zp-plan','zp-done','zp-places','zp-labels','zp-veh','zp-vehpt','zp-pins'])m.addSource(id,{type:'geojson',data:empty});
+      m.addLayer({id:'zp-plan',type:'line',source:'zp-plan',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f2b705','line-width':6,'line-dasharray':[1.4,1.1],'line-opacity':.95}});
+      m.addLayer({id:'zp-done',type:'line',source:'zp-done',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1d8a4c','line-width':7}});
+      m.addLayer({id:'zp-places',type:'fill-extrusion',source:'zp-places',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.95}});
+      m.addLayer({id:'zp-vehpt',type:'circle',source:'zp-vehpt',paint:{'circle-radius':22,'circle-color':'#f2b705','circle-opacity':.25,'circle-stroke-color':'#f2b705','circle-stroke-width':2}});
+      m.addLayer({id:'zp-veh',type:'fill-extrusion',source:'zp-veh',paint:{'fill-extrusion-color':'#ffcf33','fill-extrusion-height':38,'fill-extrusion-base':4,'fill-extrusion-opacity':1}});
+      m.addLayer({id:'zp-pins',type:'circle',source:'zp-pins',paint:{'circle-radius':['get','r'],'circle-color':['get','color'],'circle-stroke-color':'#ffffff','circle-stroke-width':3}});
+      m.addLayer({id:'zp-labels',type:'symbol',source:'zp-labels',layout:{'text-field':['get','label'],'text-font':['Noto Sans Bold'],'text-size':13,'text-offset':[0,-2.2],'text-anchor':'bottom','text-allow-overlap':true},paint:{'text-color':'#13221a','text-halo-color':'#ffffff','text-halo-width':2}});
+      m.setLayoutProperty('zp-labels','visibility','none');
+      REAL.ready=true;$('dvMap').style.visibility='hidden';
+      $('dvMode').textContent='Real map: © OpenStreetMap contributors · OpenFreeMap tiles · routes by OSRM';
+      renderDelivery()});
+    m.on('error',e=>{if(!loaded&&e&&e.error&&/fetch|Failed|NetworkError/i.test(String(e.error.message||'')))realFail('tiles could not load')});
+  }catch(e){realFail('map could not start')}
+}
+const hexPoly=(lon,lat,r)=>{const out=[];for(let i=0;i<=6;i++){const a=i/6*2*Math.PI;out.push([lon+r*Math.cos(a)/(111320*Math.cos(lat*Math.PI/180)),lat+r*Math.sin(a)/110570])}return[out]};
+function vehPoly(lon,lat,heading){const L=70,Wd=34,c=Math.cos(heading),s_=Math.sin(heading),mx=111320*Math.cos(lat*Math.PI/180),my=110570;
+  return[[[-L/2,-Wd/2],[L/2,-Wd/2],[L/2,Wd/2],[-L/2,Wd/2],[-L/2,-Wd/2]].map(([x,y])=>[lon+(x*s_+y*c)/mx,lat+(x*c-y*s_)/my])]}
+async function osrm(path){const r=await fetch(`https://router.project-osrm.org/${path}`);if(!r.ok)throw new Error('osrm '+r.status);const j=await r.json();if(j.code!=='Ok')throw new Error(j.code);return j}
+async function realPlan(b){
+  const key=b.code+'|'+S.peak;if(REAL.plans[key])return REAL.plans[key];if(REAL.pending[key])return REAL.pending[key];
+  const job=(async()=>{
+    const P=DV_PLACES.point,free=DV_PLACES.vehicles.filter(v=>!v.busy),fits=free.filter(v=>v.cap>=b.kg),V=fits.length?fits:free,H=DV_PLACES.homes;
+    const pts=[P,...H,...V],coord=pts.map(p=>`${p.lon},${p.lat}`).join(';');
+    const T=await osrm(`table/v1/driving/${coord}?annotations=duration,distance`),f=S.peak?TRAFFIC.peak:TRAFFIC.normal;
+    const idx=p=>pts.indexOf(p),dur=(a,c)=>T.durations[idx(a)][idx(c)]/60*f,dis=(a,c)=>T.distances[idx(a)][idx(c)]/1000;
+    const near=k=>H.filter(h=>h.kind===k).sort((x,z)=>dur(P,x)-dur(P,z))[0],HH=[near('Old-age home'),near('Orphanage')],opts=[];
+    for(const v of V)for(const order of [[HH[0],HH[1]],[HH[1],HH[0]]]){const t=dur(v,P)+dur(P,order[0])+dur(order[0],order[1])+DV_LOAD+2*DV_DROP;
+      opts.push({v,order,t,km:dis(v,P)+dis(P,order[0])+dis(order[0],order[1]),jam:false})}
+    opts.sort((x,z)=>x.t-z.t);const best=opts[0],crow=V.slice().sort((x,z)=>dvKm(x,P)-dvKm(z,P))[0];
+    const naive=opts.find(o=>o.v===crow&&o.order[0].kind==='Old-age home')||opts[opts.length-1];
+    const stops=[best.v,P,...best.order],legs=[];
+    for(let i=0;i<3;i++){const a=stops[i],c=stops[i+1],R=await osrm(`route/v1/driving/${a.lon},${a.lat};${c.lon},${c.lat}?overview=full&geometries=geojson`);
+      legs.push({coords:R.routes[0].geometry.coordinates,min:R.routes[0].duration/60*f,km:R.routes[0].distance/1000})}
+    // timeline
+    let left=b.kg;const drops=best.order.map((h,i)=>{const give=i===1?Math.round(left*10)/10:Math.min(h.cap,Math.round(b.kg/2*10)/10);left-=give;return{h,kg:give}});
+    const ev=[],L=[];let t=0;
+    ev.push({t:0,txt:`${best.v.id} (${best.v.type}) assigned: fastest of ${opts.length} options on real roads`,at:best.v});
+    L.push({t0:0,t1:legs[0].min,coords:legs[0].coords});t+=legs[0].min;ev.push({t,txt:`Arrived at ${P.name} · ${fmt(legs[0].km,1)} km by road`,at:P});
+    t+=DV_LOAD;ev.push({t,txt:`Loaded ${fmt(b.kg,1)} kg (${b.code}), sealed boxes checked`,at:P});
+    best.order.forEach((h,i)=>{const g=legs[i+1];L.push({t0:t,t1:t+g.min,coords:g.coords});t+=g.min;ev.push({t,txt:`Arrived at ${h.name.replace(' (sample)','')} · ${fmt(g.km,1)} km`,at:h});
+      t+=DV_DROP;ev.push({t,txt:`Handed over ${fmt(drops[i].kg,1)} kg ≈ ${fmt(drops[i].kg/D.cfg.kgMeal)} meals, receipt signed`,at:h,drop:drops[i]})});
+    const plan={real:true,b,veh:best.v,drops,ev,legs:L,route:stops,total:t,t:0,startLeft:leftMin(b),receipts:[],O:{opts,best,naive}};
+    REAL.plans[key]=plan;delete REAL.pending[key];return plan})();
+  REAL.pending[key]=job;
+  job.catch(()=>{delete REAL.pending[key];REAL.routeFail=true;$('dvMode').textContent='Real map loaded, but the routing service is unreachable; using the schematic road network for times.'});
+  return job;
+}
+
+/* ---------- named location cards on the real map ---------- */
+const MK={};
+function mkEl(id){if(MK[id])return MK[id];const el=document.createElement('div');el.className='zpm';
+  const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([78.36,17.4]).addTo(REAL.map);MK[id]={el,mk};return MK[id]}
+function setMk(id,lon,lat,color,icon,title,sub,dim,veh){const o=mkEl(id);o.mk.setLngLat([lon,lat]);
+  o.el.style.setProperty('--c',color);o.el.classList.toggle('dim',!!dim);o.el.classList.toggle('veh',!!veh);
+  const h=`<div class="card"><span class="ic">${icon}</span><span><b>${title}</b><small>${sub}</small></span></div><div class="stem"></div><div class="dot"></div>`;
+  if(o.h!==h){o.el.innerHTML=h;o.h=h}}
+function drawMarkers(plan){
+  const P=DV_PLACES.point,area=n=>(n.split(',')[1]||'').trim();
+  setMk('pt',P.lon,P.lat,'#1d8a4c','🏫',`${PT.college||'MGIT'} Food Point`,'Pickup · MGIT campus, Gandipet');
+  DV_PLACES.homes.forEach((h,i)=>{const k=plan?plan.drops.findIndex(d=>d.h===h):-1,got=DV&&DV.receipts.find(r=>r.h===h);
+    const sub=got?`✓ ${fmt(got.kg,1)} kg delivered`:k>=0?`Stop ${k+1} · ${area(h.name)} · up to ${h.cap} kg`:`${area(h.name)} · sample`;
+    setMk('h'+i,h.lon,h.lat,got?'#1d8a4c':k>=0?'#2563c9':'#8aa0c4',h.kind==='Orphanage'?'🧒':'👵',h.kind,sub,k<0)});
+  DV_PLACES.vehicles.forEach((v,i)=>{const mine=plan&&v===plan.veh;let lon=v.lon,lat=v.lat;
+    if(mine&&DV&&DV.real){const c=realPos(DV);lon=c.lon;lat=c.lat}
+    const st=mine?(DV&&DV.real?(DV.t>=DV.total?'Trip complete':'On the way'):'Assigned'):v.busy?'On another trip':'Available';
+    setMk('v'+i,lon,lat,v.busy&&!mine?'#9aa3ad':'#e0a000',v.type==='Mini van'?'🚐':'🛺',v.id,`${v.type} · ${st}`,!mine,mine)});
+}
+function realPos(plan){ // [lon,lat,heading] along the real road geometry at plan.t
+  const L=plan.legs.find(l=>plan.t>=l.t0&&plan.t<=l.t1)||(plan.t>=plan.total?plan.legs[plan.legs.length-1]:plan.legs[0]);
+  const C=L.coords,d=[0];for(let i=1;i<C.length;i++)d.push(d[i-1]+Math.hypot((C[i][0]-C[i-1][0])*Math.cos(C[i][1]*Math.PI/180),C[i][1]-C[i-1][1]));
+  const f=Math.min(Math.max((plan.t-L.t0)/Math.max(L.t1-L.t0,1e-6),0),1),want=f*d[d.length-1];
+  let i=1;while(i<C.length-1&&d[i]<want)i++;const seg=d[i]-d[i-1],u=seg?(want-d[i-1])/seg:0;
+  const lon=C[i-1][0]+(C[i][0]-C[i-1][0])*u,lat=C[i-1][1]+(C[i][1]-C[i-1][1])*u;
+  const hd=Math.atan2((C[i][0]-C[i-1][0])*Math.cos(lat*Math.PI/180),C[i][1]-C[i-1][1]);
+  return{lon,lat,hd,done:C.slice(0,i).concat([[lon,lat]]),li:plan.legs.indexOf(L)}
+}
+function drawReal(plan){
+  const m=REAL.map;if(!m||!REAL.ready)return;
+  const P=DV_PLACES.point,feats=[],labs=[];
+  feats.push({type:'Feature',properties:{color:'#1d8a4c',h:160},geometry:{type:'Polygon',coordinates:hexPoly(P.lon,P.lat,70)}});
+  labs.push({type:'Feature',properties:{label:`${PT.college||'MGIT'} Food Point`},geometry:{type:'Point',coordinates:[P.lon,P.lat]}});
+  for(const h of DV_PLACES.homes){const on=plan&&plan.drops.some(d=>d.h===h),got=DV&&DV.receipts.find(r=>r.h===h);
+    feats.push({type:'Feature',properties:{color:on?'#2563c9':'#9fb6dd',h:on?120:50},geometry:{type:'Polygon',coordinates:hexPoly(h.lon,h.lat,55)}});
+    if(on)labs.push({type:'Feature',properties:{label:`${h.kind}${got?' ✓ '+fmt(got.kg,1)+' kg':''}`},geometry:{type:'Point',coordinates:[h.lon,h.lat]}})}
+  for(const v of DV_PLACES.vehicles){if(plan&&v===plan.veh)continue;feats.push({type:'Feature',properties:{color:v.busy?'#9aa3ad':'#e0a800',h:30},geometry:{type:'Polygon',coordinates:hexPoly(v.lon,v.lat,30)}})}
+  const pin=(lon,lat,color,r)=>({type:'Feature',properties:{color,r},geometry:{type:'Point',coordinates:[lon,lat]}}),pins=[pin(P.lon,P.lat,'#1d8a4c',11)];
+  for(const h of DV_PLACES.homes){const on=plan&&plan.drops.some(d=>d.h===h);pins.push(pin(h.lon,h.lat,on?'#2563c9':'#9fb6dd',on?10:7))}
+  for(const v of DV_PLACES.vehicles){if(plan&&v===plan.veh)continue;pins.push(pin(v.lon,v.lat,v.busy?'#9aa3ad':'#e0a800',7))}
+  m.getSource('zp-places').setData({type:'FeatureCollection',features:feats});
+  const ln=c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
+  if(plan&&plan.real){
+    m.getSource('zp-plan').setData({type:'FeatureCollection',features:plan.legs.map(l=>ln(l.coords))});
+    const cur=DV&&DV.real?realPos(DV):{lon:plan.veh.lon,lat:plan.veh.lat,hd:0,done:[],li:-1};
+    const doneF=DV&&DV.real?DV.legs.map((l,i)=>i<cur.li||DV.t>=l.t1?ln(l.coords):i===cur.li?ln(cur.done):null).filter(Boolean):[];
+    m.getSource('zp-done').setData({type:'FeatureCollection',features:doneF.filter(f=>f.geometry.coordinates.length>1)});
+    m.getSource('zp-veh').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:vehPoly(cur.lon,cur.lat,cur.hd)}}]});
+    m.getSource('zp-vehpt').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}}]});
+    labs.push({type:'Feature',properties:{label:plan.veh.id},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}});pins.push(pin(cur.lon,cur.lat,'#f2b705',10));
+    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:Math.max(m.getZoom(),15.3),pitch:Math.max(m.getPitch(),55),duration:240,easing:x=>x});
+    else if(!DV&&!REAL.fitted){REAL.fitted=true;const all=plan.legs.flatMap(l=>l.coords);const lo=all.map(c=>c[0]),la=all.map(c=>c[1]);
+      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:{top:120,bottom:70,left:90,right:90},pitch:$('dvTilt').getAttribute('aria-pressed')==='true'?55:0,bearing:$('dvTilt').getAttribute('aria-pressed')==='true'?-20:0,duration:1200})}
+    const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`;
+  }else{m.getSource('zp-plan').setData({type:'FeatureCollection',features:[]});m.getSource('zp-done').setData({type:'FeatureCollection',features:[]})}
+  m.getSource('zp-labels').setData({type:'FeatureCollection',features:labs});m.getSource('zp-pins').setData({type:'FeatureCollection',features:pins});
+  drawMarkers(plan);
+}
+
+/* ---------- evidence ---------- */
+function renderEvidence(){
+  const m=D.metrics,s=D.summary,hol=D.bytype.find(b=>b.t==='Holiday').kg;
+  $('calib').innerHTML=[
+    ['Food wasted per mess, per day','60–100 kg (IIT Bombay)',`${fmt(s.normalDay)} kg normal weekday · ${fmt(s.wasted/s.days)} kg average`],
+    ['Share of food wasted','about 19% of food available to consumers, all sectors (UNEP)',`${fmt(100*s.wasted/s.cooked,1)}% of cooked food`],
+    ['Cut from better headcount estimates','50% (Indian university canteen)',`${fmt(m.waste_reduction_pct)}% on 21 unseen days`],
+    ['Holidays and weekends','Waste rises when fewer students show up',`${fmt(hol)} kg on a holiday vs ${fmt(s.normalDay)} kg normal`]
+  ].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+  const ft=Math.max(+$('ftIn').value||0,0),cp=Math.max(+$('cpIn').value||0,0),kg=m.kg_saved_per_day*ft/D.cfg.footfall*300;
+  $('calcOut').innerHTML=[[fmt(kg/1000,1)+' t','food saved a year'],['₹'+fmt(kg*cp/1e5,1)+' lakh','saved a year'],[fmt(kg/D.cfg.kgMeal),'meals not wasted'],[fmt(kg*D.cfg.co2/1000,1)+' t','CO₂e avoided']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+}
+function bindEvidence(){
+  ['ftIn','cpIn'].forEach(id=>$(id).addEventListener('input',renderEvidence));
+  $('copyAudit').addEventListener('click',async()=>{
+    const rows=['date,meal,dish,cooked_plates,cooked_kg,leftover_kg,plate_waste_kg,day_type,rain'];
+    for(const m of MEALS)for(const n of Object.keys(D.cfg.items[m]).concat(D.cfg.curryMeals.includes(m)?['Curry of the day']:[]))rows.push(`2026-12-01,${m},${n},,,,,normal,no`);
+    try{await navigator.clipboard.writeText(rows.join('\n'));$('auditMsg').textContent='Copied. Paste into Excel or Google Sheets.'}catch(e){$('auditMsg').textContent='The browser blocked copying.'}});
+}
+
+/* ---------- ESG ---------- */
+function renderEsg(){
+  const m=D.metrics,yr=m.kg_saved_per_day*300,don=sum(disp,x=>x.kg),s=D.summary,base=100*s.wasted/s.cooked,after=base*(1-m.waste_reduction_pct/100);
+  $('eKpis').innerHTML=[[fmt(yr/1000,1)+' t','food saved a year'],[fmt(yr*D.cfg.co2/1000,1)+' t','CO₂e avoided a year'],['₹'+fmt(yr*D.cfg.inr/1e5,1)+' lakh','saved a year'],[fmt(yr/D.cfg.kgMeal/1000,0)+'k','meals not wasted a year']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  $('report').textContent=`ZeroPlate food waste report
+Site: campus canteen, footfall 800 (demo data calibrated to published studies)
+Menu: Idly, Dosa, Wada, Puri · Meals, Biryani, Frankie, Roti + curry of the day
+Period analysed: Jul–Nov 2026, ${s.days} days
+
+BASELINE
+Food cooked: ${fmt(s.cooked/1000,1)} tonnes
+Food wasted: ${fmt(s.wasted/1000,1)} tonnes (${fmt(base,1)}% of food cooked)
+Dishes that ran out: ${s.ranout}
+
+WITH ZEROPLATE (held-out test, ${m.test_period})
+Waste reduced by ${fmt(m.waste_reduction_pct)}%: ${fmt(m.usual_waste_kg)} kg → ${fmt(m.zeroplate_waste_kg)} kg
+Run-outs reduced from ${m.usual_ran_out} to ${m.zeroplate_ran_out}
+Waste share of food cooked: ${fmt(base,1)}% → about ${fmt(after,1)}%
+
+ANNUAL PROJECTION (300 mess days)
+Food saved: ${fmt(yr/1000,1)} tonnes, about ${fmt(yr/D.cfg.kgMeal)} meals
+Cost saved: ₹${fmt(yr*D.cfg.inr)}
+Emissions avoided: ${fmt(yr*D.cfg.co2/1000,1)} tonnes CO₂e
+
+REDISTRIBUTION (this session)
+${fmt(don,1)} kg sent to partner NGOs, about ${fmt(don/D.cfg.kgMeal)} meals
+
+SDG 12.3 STATUS
+Target: halve food waste by 2030. Measured reduction: ${fmt(m.waste_reduction_pct)}%. ${m.waste_reduction_pct>=50?'On track to exceed the target.':'Progressing towards target.'}
+
+Method: Random Forest demand forecast with newsvendor-optimised cooking quantities; time-based train/test split. Conversions are stated assumptions (see dashboard).`;
+  $('assume').innerHTML=[['Food per meal',D.cfg.kgMeal+' kg'],['Cost per kg cooked','₹'+D.cfg.inr],['Emissions per kg wasted',D.cfg.co2+' kg CO₂e'],['Mess days per year','300']].map(([a,b])=>`<tr><td>${a}</td><td class="num">${b}</td></tr>`).join('');
+}
+function drawSdg(){
+  const s=$('sdg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const r=D.metrics.waste_reduction_pct,pl=10,pr=10,bh=34,y=H/2-bh/2,x=v=>pl+(W-pl-pr)*v/100;
+  s.innerHTML=`<rect x="${pl}" y="${y}" width="${W-pl-pr}" height="${bh}" rx="10" fill="var(--line)"/><rect x="${pl}" y="${y}" width="${x(r)-pl}" height="${bh}" rx="10" fill="var(--leaf)"/>
+   <line x1="${x(50)}" x2="${x(50)}" y1="${y-18}" y2="${y+bh+8}" stroke="var(--ink)" stroke-width="2"/><text x="${x(50)}" y="${y-24}" font-size="13" text-anchor="middle" fill="var(--ink)" font-weight="700">SDG target 50%</text>
+   <text x="${x(r)-10}" y="${y+bh/2+5}" font-size="15" text-anchor="end" fill="#fff" font-weight="800">${fmt(r)}% achieved</text>
+   <text x="${pl}" y="${y+bh+26}" font-size="12" fill="var(--mute)">0%</text><text x="${W-pr}" y="${y+bh+26}" font-size="12" fill="var(--mute)" text-anchor="end">100% less waste</text>`;
+}
+
+/* ---------- boot ---------- */
+function drawAll(){drawPtMap();if(D)renderDelivery();drawCmp();drawLive();drawMap();drawBt();drawScat();drawSdg()}
+const ro=new ResizeObserver(()=>drawAll());
+fetch('data.json').then(r=>r.json()).then(j=>{
+  D=j;
+  bindForecast();renderForecast();bindLive();lvReset();bindDispatch();renderDispatch();
+  renderModel();bindMenu();renderMenu();renderEsg();bindEvidence();renderEvidence();bindStudents();renderStudents();bindLogger();renderLogger();renderWhy();bindPoint();renderPoint();bindDelivery();renderDelivery();applyCalendar();renderForecast();renderCommand();loadWeather();
+  $('copyRep').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('report').textContent);$('repMsg').textContent='Copied.'}catch(e){$('repMsg').textContent='The browser blocked copying.'}});
+  ['cmpChart','lvChart','dMap','btChart','scat','sdg','ptMap','dvMap'].forEach(id=>ro.observe($(id)));
+  addEventListener('hashchange',route);route();
+}).catch(err=>{document.querySelector('main').insertAdjacentHTML('afterbegin',`<p class="decision">Could not load the model data (${err.message}). Reload the page.</p>`)});
+}
+</script>
+</body>
+</html>
