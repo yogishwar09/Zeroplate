@@ -177,7 +177,7 @@ section[hidden]{display:none}
 
 <!-- COMMAND CENTRE -->
 <section id="v-command">
-  <div class="vh"><div><h1>Command centre</h1><p>Today's operation at a glance: what's coming, what's at risk, and what ZeroPlate has already saved.</p></div></div>
+  <div class="vh"><div><h1>Command centre</h1><p>Today's operation at a glance: what's coming, what's at risk, and what ZeroPlate has already saved.</p></div><div style="text-align:right"><button class="btn" type="button" id="cRepFull">⬇ Download full report</button><div class="muted" id="cRepMsg" style="margin-top:4px;max-width:260px"></div></div></div>
   <a href="#point" class="panel" id="ptBanner" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;text-decoration:none;color:inherit;margin-bottom:18px;border-left:6px solid var(--leaf)"><span><b style="font:800 20px Archivo,sans-serif" id="ptBannerT">MGIT Food &amp; Distribution Point</b><br><span class="muted" id="ptBannerS">Packed good food ready for NGOs and old-age homes</span></span><span style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">Open the food point →</span></span></a>
   <div class="kpis" id="cKpis"></div>
   <div class="g2">
@@ -340,6 +340,7 @@ section[hidden]{display:none}
       <h3 style="margin-top:18px">2 · Nearest vehicle</h3>
       <div id="dvVehicles"></div>
       <p style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0"><button class="btn" type="button" id="dvGo">Request pickup</button><button class="btn alt" type="button" id="dvPause" disabled>Pause</button><button class="btn alt" type="button" id="dvReset">Reset</button></p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0"><button class="btn alt" type="button" id="dvRepPdf">⬇ Delivery report (PDF)</button><button class="btn alt" type="button" id="dvRepCsv">⬇ CSV</button><button class="btn" type="button" id="dvRepFull">⬇ Full ZeroPlate report</button></p><p class="muted" id="dvRepMsg" style="margin:4px 0 0"></p>
       <div style="margin:12px 0 0"><div class="muted" style="margin-bottom:6px">Playback speed</div><div class="chips" id="dvSpeed" style="display:flex;flex-wrap:wrap;gap:6px"><button class="chip" type="button" data-x="1" aria-pressed="false">Real time</button><button class="chip" type="button" data-x="30" aria-pressed="false">30×</button><button class="chip" type="button" data-x="60" aria-pressed="true">60×</button><button class="chip" type="button" data-x="240" aria-pressed="false">Fast</button></div><p class="muted" id="dvSpeedT" style="margin:6px 0 0">60×: 1 minute of the trip takes 1 second.</p></div>
     </div>
     <div class="stack-gap">
@@ -509,7 +510,7 @@ section[hidden]{display:none}
 <!-- ESG -->
 <section id="v-esg" hidden>
   <div class="vh"><div><h1>ESG &amp; SDG 12.3 report</h1><p>SDG target 12.3 asks to halve food waste by 2030. This report turns kitchen data into numbers a sustainability office or accreditation review can use.</p></div>
-    <div><button class="btn" id="copyRep">Copy report</button> <span class="muted" id="repMsg"></span></div></div>
+    <div><button class="btn" type="button" id="eRepFull">⬇ Download full report (PDF)</button> <button class="btn alt" id="copyRep">Copy report</button> <span class="muted" id="repMsg"></span></div></div>
   <div class="kpis" id="eKpis"></div>
   <div class="g2">
     <pre class="report" id="report"></pre>
@@ -1215,7 +1216,7 @@ function renderDelivery(){
   $('dvTL').innerHTML=plan.ev.map((e,i)=>{const st=!DV?'':now>=e.t?'done':(i===0||now>=plan.ev[i-1].t)?'now':'';return `<li class="${st}"><time>${clock(e.t)}</time><i></i><span>${e.txt}</span></li>`}).join('')+
     `<li class="${done?'done':''}"><time>${clock(plan.startLeft)}</time><i></i><span>Golden window closes: food must be delivered before this</span></li>`;
   $('dvMapT').textContent=DV?(done?'Trip complete':`${DV.veh.id} on the way`):`Optimised route: ${plan.veh.id} → MGIT → ${plan.drops.map(d=>d.h.kind.toLowerCase()).join(' → ')}`;
-  renderOpt(plan);
+  renderOpt(plan);DVLAST=plan;
   if(plan&&!plan.real){const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`}
   if(REAL.ready&&$('dvReal').getAttribute('aria-pressed')==='true'){drawReal(plan)}else drawDv(plan);
 }
@@ -1276,7 +1277,128 @@ function dvTick(){
   if(DV.t>=DV.total){clearInterval(dvTimer);dvTimer=null;$('dvPause').disabled=true;const b=PT.batches.find(x=>x.code===DV.b.code);if(b){b.status=3;savePT()}}
   renderDelivery();
 }
+
+/* ---------- downloadable delivery report ---------- */
+let DVLAST=null;
+const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dvReportData(){
+  const plan=DV||DVLAST;if(!plan)return null;
+  const run=!!DV,now=run?DV.t:0,done=run&&DV.t>=DV.total,start=run?DV.start:Date.now();
+  const clock=m=>new Date(start+m*60000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  const day=new Date(start).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  const b=plan.b,O=plan.O||{},best=O.best||{},nv=O.naive||best,meals=d=>d.kg/D.cfg.kgMeal;
+  const kg=sum(plan.drops,d=>d.kg),km=best.km!=null?best.km:(plan.legs||[]).reduce((a,l)=>a+(l.km||0),0);
+  return{plan,run,now,done,clock,day,b,best,nv,kg,km,
+    status:done?'Delivered':run?'In progress':'Planned (not dispatched yet)',
+    id:`ZP-${b.code}-${new Date(start).toISOString().slice(0,10).replace(/-/g,'')}`,
+    cooked:new Date(b.cooked).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),
+    safeUntil:new Date(b.cooked+b.safe*60000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),
+    spare:plan.startLeft-plan.total,save:Math.max((nv.t||0)-(best.t||plan.total),0),saveKm:Math.max((nv.km||0)-(best.km||0),0),
+    rows:plan.drops.map((d,i)=>({n:i+1,home:d.h.name.replace(' (sample)',''),kind:d.h.kind,kg:d.kg,meals:meals(d),
+      got:run&&DV.receipts.includes(d),at:plan.ev.find(e=>e.drop===d)}))}
+}
+function dvReportHtml(R){
+  const P=DV_PLACES.point,col=PT.college||'MGIT',mapRoute=[col+' Food Point',...R.rows.map(r=>r.kind)].join(' → ');
+  const tl=R.plan.ev.map(e=>`<tr><td>${R.clock(e.t)}</td><td>${escH(e.txt)}</td><td>${!R.run?'Planned':R.now>=e.t?'✓ Done':'Pending'}</td></tr>`).join('');
+  const rc=R.rows.map(r=>`<tr><td>${r.n}</td><td>${escH(r.home)}</td><td>${r.kind}</td><td class="n">${fmt(r.kg,1)}</td><td class="n">${fmt(r.meals)}</td><td>${r.at?R.clock(r.at.t):''}</td><td>${r.got?'✓ Received, receipt signed':'Pending'}</td></tr>`).join('');
+  const shelf=PT.batches.map(x=>`<tr><td>${x.code}</td><td>${x.college}</td><td>${x.item}</td><td class="n">${fmt(x.kg,1)}</td><td>${ST[x.status]||''}</td></tr>`).join('');
+  const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${R.id} · ZeroPlate delivery report</title><style>
+@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12.5px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#14241b;margin:0 auto;max-width:800px;padding:18px}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1d6b3e;padding-bottom:10px;margin-bottom:14px}
+h1{font-size:22px;margin:0;color:#14532d}h2{font-size:14px;margin:18px 0 6px;color:#14532d;text-transform:uppercase;letter-spacing:.04em}
+.sub{color:#55665c}.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-weight:700;background:${R.done?'#dcf3e4':R.run?'#fff2c6':'#e8edf5'};color:${R.done?'#14532d':R.run?'#7a5600':'#2a3d63'}}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kv{border:1px solid #dde5df;border-radius:8px;padding:8px 10px}.kv span{display:block;color:#5d6e64;font-size:11px}.kv b{font-size:14px}
+.big{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.big div{background:#f1f7f3;border-radius:8px;padding:10px}.big b{display:block;font-size:20px;color:#14532d}.big span{font-size:11px;color:#55665c}
+table{width:100%;border-collapse:collapse;margin-top:4px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e3e9e5;vertical-align:top}th{font-size:11px;color:#5d6e64;text-transform:uppercase}.n{text-align:right}
+.chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin:0;padding:0;list-style:none}.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:26px}.sign div{border-top:1px solid #8a9a90;padding-top:4px;color:#55665c;font-size:11px}
+footer{margin-top:18px;color:#6b7a71;font-size:10.5px;border-top:1px solid #e3e9e5;padding-top:8px}.bar{margin:0 0 12px}button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#1d6b3e;color:#fff;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}}</style></head><body>
+<div class="bar"><button onclick="print()">Save as PDF / Print</button></div>
+<header><div><div class="sub">ZeroPlate · ${escH(col)} Food &amp; Distribution Point</div><h1>Golden-hour Food Delivery Report</h1><div class="sub">Report ${R.id} · ${R.day} · generated ${new Date().toLocaleString('en-IN')}</div></div><div><span class="badge">${R.status}</span></div></header>
+<div class="big"><div><b>${fmt(R.kg,1)} kg</b><span>food donated</span></div><div><b>${fmt(R.kg/D.cfg.kgMeal)}</b><span>meals for people in need</span></div><div><b>${fmt(R.kg*D.cfg.co2,1)} kg</b><span>CO₂e kept out of landfill</span></div><div><b>${fmt(R.spare)} min</b><span>of the food-safety window to spare</span></div></div>
+<h2>Food batch</h2><div class="grid">${kv('Batch',R.b.code)}${kv('Item',R.b.item)}${kv('Quantity',fmt(R.b.kg,1)+' kg')}${kv('Cooked at',R.cooked)}${kv('Safe until',R.safeUntil)}${kv('Pickup point',escH(col)+' Food Point, Gandipet')}</div>
+<ul class="chk" style="margin-top:8px"><li>✓ Fresh, never served from</li><li>✓ Sealed and labelled</li><li>✓ Kept hot or cool</li><li>✓ Checked by canteen staff</li></ul>
+<h2>Vehicle &amp; route</h2><div class="grid">${kv('Vehicle',R.plan.veh.id+' · '+R.plan.veh.type)}${kv('Capacity',R.plan.veh.cap+' kg')}${kv('Route',escH(mapRoute))}${kv('Distance',fmt(R.km,1)+' km by road')}${kv('Trip time',fmt(R.plan.total)+' min')}${kv('Traffic',S.peak?'Peak hour':'Normal')}</div>
+<p class="sub" style="margin:6px 0 0">Optimised plan saves ${fmt(R.save)} min and ${fmt(R.saveKm,1)} km versus the usual pick (nearest vehicle as the crow flies, old-age home first). Routing: ${R.plan.real?'real Hyderabad roads (OpenStreetMap/OSRM)':'campus road-network model'}.</p>
+<h2>Trip timeline</h2><table><thead><tr><th>Time</th><th>Event</th><th>Status</th></tr></thead><tbody>${tl}<tr><td>${R.clock(R.plan.startLeft)}</td><td>Golden window closes: food must be delivered before this</td><td></td></tr></tbody></table>
+<h2>Delivery receipts</h2><table><thead><tr><th>#</th><th>Recipient</th><th>Type</th><th class="n">kg</th><th class="n">Meals</th><th>Time</th><th>Status</th></tr></thead><tbody>${rc}</tbody></table>
+<h2>Food Point shelf (all colleges)</h2><table><thead><tr><th>Batch</th><th>College</th><th>Item</th><th class="n">kg</th><th>Status</th></tr></thead><tbody>${shelf}</tbody></table>
+<div class="sign"><div>Canteen staff (handed over)</div><div>Driver ${R.plan.veh.id}</div><div>Recipient (received)</div></div>
+<footer>Kept for FSSAI food-donation records. Recipients and vehicles are samples for the demo; locations approximate. ZeroPlate · team BYTE THE WASTE · 41st IEC Hackathon, Green Campus.</footer>
+</body></html>`;
+}
+function dvSave(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+
+/* ---------- full ZeroPlate report: every stage in one document ---------- */
+function fullReportHtml(){
+  if(!FC)try{renderForecast()}catch(e){}
+  const m=D.metrics,sm=D.summary,c=D.cfg,yr=m.kg_saved_per_day*300,base=100*sm.wasted/sm.cooked,after=base*(1-m.waste_reduction_pct/100);
+  const col=PT.college||'MGIT',date=$('date').value,f=dayFlags(date),flags=[f.ho&&'Holiday',f.ex&&'Exam week',f.ev&&'Fest / event',f.rn&&'Rain',f.wk&&'Weekend',f.temp!=='mild'&&(f.temp==='hot'?'Hot':'Cool')].filter(Boolean).join(', ')||'Normal day';
+  const r=FC?FC.rows:[],Q=sum(r,x=>x.Q),U=sum(r,x=>x.U),wQ=sum(r,x=>x.wQ),wU=sum(r,x=>x.wU);
+  const fc=r.map(x=>`<tr><td>${x.meal}</td><td>${x.dish}</td><td class="n">${Math.round(x.Q/x.plate)}</td><td class="n">${fmt(x.Q,1)}</td><td class="n">${fmt(x.U,1)}</td><td class="n">${x.Q<=x.U?'−':'+'}${fmt(Math.abs(x.Q-x.U),1)}</td><td class="n">${fmt(100*x.sQ)}%</td></tr>`).join('');
+  const log=LOG.slice(-12).reverse().map(x=>`<tr><td>${x.date}</td><td>${x.meal}</td><td>${x.item}</td><td class="n">${x.plates}</td><td class="n">${fmt(x.left,1)}</td><td>${x.day||''}</td></tr>`).join('');
+  const ready=PT.batches.filter(b=>b.status<3&&decide(b).type!=='Compost');
+  const shelf=PT.batches.map(b=>{const d=decide(b),l=leftMin(b);return `<tr><td>${b.code}</td><td>${b.college}</td><td>${b.item}</td><td class="n">${fmt(b.kg,1)}</td><td>${b.status===3?'—':l<=0?'expired':Math.floor(l/60)+'h '+String(l%60).padStart(2,'0')+'m'}</td><td>${b.status===3?'Delivered':d.type}</td><td>${ST[b.status]}</td></tr>`}).join('');
+  const R=dvReportData();
+  const trip=R?`<div class="grid">${kv('Batch',R.b.code+' · '+R.b.item+' · '+fmt(R.b.kg,1)+' kg')}${kv('Vehicle',R.plan.veh.id+' · '+R.plan.veh.type)}${kv('Status',R.status)}${kv('Route',escH([col+' Food Point',...R.rows.map(x=>x.kind)].join(' → ')))}${kv('Distance / time',fmt(R.km,1)+' km · '+fmt(R.plan.total)+' min')}${kv('Safety window to spare',fmt(R.spare)+' min')}</div>
+    <table><thead><tr><th>Time</th><th>Event</th><th>Status</th></tr></thead><tbody>${R.plan.ev.map(e=>`<tr><td>${R.clock(e.t)}</td><td>${escH(e.txt)}</td><td>${!R.run?'Planned':R.now>=e.t?'✓ Done':'Pending'}</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>Recipient</th><th>Type</th><th class="n">kg</th><th class="n">Meals</th><th>Status</th></tr></thead><tbody>${R.rows.map(x=>`<tr><td>${escH(x.home)}</td><td>${x.kind}</td><td class="n">${fmt(x.kg,1)}</td><td class="n">${fmt(x.meals)}</td><td>${x.got?'✓ Received':'Pending'}</td></tr>`).join('')}</tbody></table>
+    <p class="sub">Optimised plan: ${fmt(R.save)} min faster and ${fmt(R.saveKm,1)} km shorter than the usual pick.</p>`:'<p class="sub">No delivery planned yet.</p>';
+  const dsp=disp.length?`<table><thead><tr><th>NGO</th><th>Meal</th><th>Item</th><th class="n">kg</th><th class="n">ETA min</th></tr></thead><tbody>${disp.slice(-10).reverse().map(x=>`<tr><td>${escH(x.ngo)}</td><td>${x.meal}</td><td>${x.dish}</td><td class="n">${fmt(x.kg,1)}</td><td class="n">${fmt(x.eta)}</td></tr>`).join('')}</tbody></table><p class="sub">${fmt(sum(disp,x=>x.kg),1)} kg sent to NGOs from the live service so far.</p>`:'<p class="sub">No live-service surplus sent yet.</p>';
+  function kv(a,b){return `<div class="kv"><span>${a}</span><b>${b}</b></div>`}
+  const st=(n,t,sub)=>`<h2><span class="no">${n}</span>${t}</h2>${sub?`<p class="sub">${sub}</p>`:''}`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ZeroPlate full report · ${new Date().toLocaleDateString('en-IN')}</title><style>
+@page{size:A4;margin:13mm}*{box-sizing:border-box}body{font:12px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#14241b;margin:0 auto;max-width:820px;padding:18px}
+header{border-bottom:3px solid #1d6b3e;padding-bottom:10px;margin-bottom:12px}h1{font-size:24px;margin:2px 0;color:#14532d}
+h2{font-size:15px;margin:14px 0 5px;color:#14532d;display:flex;align-items:center;gap:8px;break-after:avoid}.no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#1d6b3e;color:#fff;font-size:12px}
+.sub{color:#55665c;margin:2px 0 6px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:6px 0}.kv{border:1px solid #dde5df;border-radius:8px;padding:7px 9px}.kv span{display:block;color:#5d6e64;font-size:10.5px}.kv b{font-size:13px}
+.big{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.big div{background:#f1f7f3;border-radius:8px;padding:10px}.big b{display:block;font-size:19px;color:#14532d}.big span{font-size:10.5px;color:#55665c}
+table{width:100%;border-collapse:collapse;margin:6px 0;break-inside:auto}tr{break-inside:avoid}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e3e9e5}th{font-size:10.5px;color:#5d6e64;text-transform:uppercase}.n{text-align:right}tfoot td{font-weight:700}
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.flow span{background:#eef5f0;border-radius:99px;padding:4px 10px;font-weight:600}
+footer{margin-top:18px;color:#6b7a71;font-size:10px;border-top:1px solid #e3e9e5;padding-top:8px}.bar{margin:0 0 12px}button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#1d6b3e;color:#fff;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}}</style></head><body>
+<div class="bar"><button onclick="print()">Save as PDF / Print</button></div>
+<header><div class="sub">ZeroPlate · AI food-waste prediction and redistribution · ${escH(col)} campus canteen</div><h1>ZeroPlate Full Report: all stages</h1>
+<div class="sub">Generated ${new Date().toLocaleString('en-IN')} · Team BYTE THE WASTE · 41st IEC Hackathon, Green Campus · Reg. HK41-20261119-0009</div></header>
+<div class="flow"><span>1 Forecast</span><span>2 Model check</span><span>3 Kitchen log</span><span>4 Food Point</span><span>5 Golden-hour delivery</span><span>6 NGO dispatch</span><span>7 Impact &amp; ESG</span></div>
+<div class="big"><div><b>${fmt(m.waste_reduction_pct)}%</b><span>less food waste (held-out test)</span></div><div><b>${m.usual_ran_out} → ${m.zeroplate_ran_out}</b><span>dishes that ran out</span></div><div><b>${fmt(yr/1000,1)} t</b><span>food saved a year (projected)</span></div><div><b>₹${fmt(yr*c.inr/1e5,1)} L</b><span>saved a year (projected)</span></div></div>
+${st(1,'Forecast: what to cook',`Date ${date} · ${flags} · menu: Lunch curry ${escH(menuNow().Lunch)}, Dinner curry ${escH(menuNow().Dinner)}`)}
+<div class="grid">${kv('ZeroPlate plan',fmt(Q)+' kg')}${kv('Usual cooking',fmt(U)+' kg')}${kv('Expected leftovers',fmt(wQ)+' kg vs '+fmt(wU)+' kg usual')}</div>
+<table><thead><tr><th>Meal</th><th>Item</th><th class="n">Cook plates</th><th class="n">Cook kg</th><th class="n">Usual kg</th><th class="n">Change</th><th class="n">Chance of running out</th></tr></thead><tbody>${fc}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${fmt(Q,1)}</td><td class="n">${fmt(U,1)}</td><td class="n">−${fmt(U-Q,1)}</td><td></td></tr></tfoot></table><p class="sub">− cooks less than usual (less waste) · + cooks more of a popular item so it doesn't run out.</p>
+${st(2,'Model check: is the AI accurate?',`Random Forest trained Jul–Oct 2026, tested on unseen days ${m.test_period} (${m.test_days} days)`)}
+<div class="grid">${kv('Forecast accuracy',fmt(m.dish_accuracy_pct,1)+'% per dish')}${kv('Average error',fmt(m.dish_mae_kg,1)+' kg (usual: '+fmt(m.usual_method_mae_kg,1)+' kg)')}${kv('Headcount error',fmt(m.headcount_mae)+' people')}${kv('Leftovers in test',fmt(m.usual_waste_kg)+' → '+fmt(m.zeroplate_waste_kg)+' kg')}${kv('Run-outs in test',m.usual_ran_out+' → '+m.zeroplate_ran_out)}${kv('Food saved per day',fmt(m.kg_saved_per_day,1)+' kg')}</div>
+${st(3,'Kitchen log: leftovers recorded',LOG.length?`${LOG.length} entries recorded · ${fmt(sum(LOG,x=>x.left),1)} kg of leftovers logged (latest 12 shown)`:'')}
+${LOG.length?`<table><thead><tr><th>Date</th><th>Meal</th><th>Item</th><th class="n">Plates</th><th class="n">Left kg</th><th>Day</th></tr></thead><tbody>${log}</tbody></table>`:`<p class="sub">No entries logged on this device yet (staff log each item after a meal in about 10 seconds). Leftovers recorded in the test period, last 7 days:</p><table><thead><tr><th>Day</th><th class="n">Food eaten kg</th><th class="n">Usual cooking kg</th><th class="n">Leftovers, usual kg</th><th class="n">Leftovers, ZeroPlate kg</th><th>Note</th></tr></thead><tbody>${D.backtest.slice(-7).map(x=>`<tr><td>${x.d}</td><td class="n">${fmt(x.a)}</td><td class="n">${fmt(x.u)}</td><td class="n">${fmt(x.wu)}</td><td class="n">${fmt(x.wz)}</td><td>${x.tag||''}</td></tr>`).join('')}</tbody></table>`}
+${st(4,escH(col)+' Food &amp; Distribution Point',`${fmt(sum(ready,b=>b.kg),1)} kg of packed good food ready (≈ ${fmt(sum(ready,b=>b.kg)/c.kgMeal)} meals) from ${new Set(ready.map(b=>b.college)).size} colleges`)}
+<table><thead><tr><th>Batch</th><th>College</th><th>Item</th><th class="n">kg</th><th>Safe for</th><th>Route</th><th>Status</th></tr></thead><tbody>${shelf}</tbody></table>
+${st(5,'Golden-hour delivery','Nearest vehicle picks up at the Food Point and delivers within the food-safety window')}${trip}
+${st(6,'NGO dispatch from live service','')}${dsp}
+${st(7,'Impact &amp; ESG (SDG 12.3)',`Baseline: ${sm.days} days, ${fmt(sm.cooked/1000,1)} t cooked, ${fmt(sm.wasted/1000,1)} t wasted (${fmt(base,1)}%)`)}
+<div class="grid">${kv('Waste share of food cooked',fmt(base,1)+'% → '+fmt(after,1)+'%')}${kv('Food saved a year',fmt(yr/1000,1)+' t ≈ '+fmt(yr/c.kgMeal)+' meals')}${kv('CO₂e avoided a year',fmt(yr*c.co2/1000,1)+' t')}${kv('Money saved a year','₹'+fmt(yr*c.inr/1e5,1)+' lakh')}${kv('Food donated so far',fmt(sum(disp,x=>x.kg)+(R&&R.done?R.kg:0),1)+' kg')}${kv('SDG target','12.3: halve food waste by 2030')}</div>
+<footer>Demo data: a synthetic 144-day canteen history (footfall 800) calibrated to published Indian campus food-waste studies; recipients and vehicles are samples. Annual figures assume 300 mess days, ₹${c.inr}/kg and ${c.co2} kg CO₂e per kg of food.</footer>
+</body></html>`;
+}
+function openFullReport(msgId){
+  const html=fullReportHtml(),w=window.open(URL.createObjectURL(new Blob([html.replace('</body>','<script>setTimeout(()=>print(),700)<\/script></body>')],{type:'text/html'})),'_blank');
+  if(!w){dvSave('ZeroPlate_full_report.html',html,'text/html');if(msgId)$(msgId).textContent='Pop-up blocked, so the report was downloaded: open it and choose Save as PDF.'}
+  else if(msgId)$(msgId).textContent='Full report opened in a new tab: choose "Save as PDF".';
+}
+function bindReport(){
+  $('dvRepFull').addEventListener('click',()=>openFullReport('dvRepMsg'));$('cRepFull').addEventListener('click',()=>openFullReport('cRepMsg'));$('eRepFull').addEventListener('click',()=>openFullReport('repMsg'));
+  $('dvRepPdf').addEventListener('click',()=>{const R=dvReportData();if(!R){$('dvRepMsg').textContent='Pick a batch first.';return}
+    const html=dvReportHtml(R).replace('</body>','<script>setTimeout(()=>print(),600)<\/script></body>');
+    const w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})),'_blank');
+    if(!w){dvSave(R.id+'.html',dvReportHtml(R),'text/html');$('dvRepMsg').textContent='Pop-up blocked, so the report was downloaded: open it and choose Save as PDF.'}
+    else $('dvRepMsg').textContent='Report opened in a new tab: choose "Save as PDF" in the print window.'});
+  $('dvRepCsv').addEventListener('click',()=>{const R=dvReportData();if(!R){$('dvRepMsg').textContent='Pick a batch first.';return}
+    const q=v=>`"${String(v).replace(/"/g,'""')}"`,L=[['report',R.id],['status',R.status],['date',R.day],['batch',R.b.code],['item',R.b.item],['kg',R.b.kg],['cooked',R.cooked],['safe_until',R.safeUntil],['vehicle',R.plan.veh.id+' '+R.plan.veh.type],['distance_km',fmt(R.km,1)],['trip_min',fmt(R.plan.total)],['spare_min',fmt(R.spare)],['meals',fmt(R.kg/D.cfg.kgMeal)],['co2e_kg',fmt(R.kg*D.cfg.co2,1)],[],['time','event','status']];
+    R.plan.ev.forEach(e=>L.push([R.clock(e.t),e.txt,!R.run?'Planned':R.now>=e.t?'Done':'Pending']));L.push([],['stop','recipient','type','kg','meals','status']);
+    R.rows.forEach(r=>L.push([r.n,r.home,r.kind,r.kg,fmt(r.meals),r.got?'Received':'Pending']));
+    dvSave(R.id+'.csv',L.map(r=>r.map(q).join(',')).join('\n'),'text/csv');$('dvRepMsg').textContent='CSV downloaded: opens in Excel or Google Sheets.'});
+}
 function bindDelivery(){
+  bindReport();
   const fig=$('dvFig');let drag=null;const realOn=()=>REAL.ready&&!$('dvRealMap').hidden;
   fig.addEventListener('pointerdown',e=>{if(realOn())return;drag={x:e.clientX,r:CAM.rot};fig.setPointerCapture(e.pointerId);fig.style.cursor='grabbing'});
   fig.addEventListener('pointermove',e=>{if(!drag)return;CAM.rot=drag.r+(e.clientX-drag.x)/220;drawDv(DV||currentPlan())});
