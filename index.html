@@ -340,7 +340,7 @@ section[hidden]{display:none}
       <h3 style="margin-top:18px">2 · Nearest vehicle</h3>
       <div id="dvVehicles"></div>
       <p style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0"><button class="btn" type="button" id="dvGo">Request pickup</button><button class="btn alt" type="button" id="dvPause" disabled>Pause</button><button class="btn alt" type="button" id="dvReset">Reset</button></p>
-      <p class="muted" style="margin:8px 0 0">Demo runs fast: 1 minute of the trip takes a quarter of a second.</p>
+      <div style="margin:12px 0 0"><div class="muted" style="margin-bottom:6px">Playback speed</div><div class="chips" id="dvSpeed" style="display:flex;flex-wrap:wrap;gap:6px"><button class="chip" type="button" data-x="1" aria-pressed="false">Real time</button><button class="chip" type="button" data-x="30" aria-pressed="false">30×</button><button class="chip" type="button" data-x="60" aria-pressed="true">60×</button><button class="chip" type="button" data-x="240" aria-pressed="false">Fast</button></div><p class="muted" id="dvSpeedT" style="margin:6px 0 0">60×: 1 minute of the trip takes 1 second.</p></div>
     </div>
     <div class="stack-gap">
       <div class="panel"><h3>Route optimiser</h3><p class="sub" id="dvOptS">Every free vehicle and every visiting order is tried on the road network; the fastest safe plan wins.</p>
@@ -1268,8 +1268,9 @@ function drawDv(plan){
   s.innerHTML=g;
 }
 function currentPlan(){const b=dvBatches().find(x=>x.code===$('dvBatch').value);return b?dvPlan(b):null}
+let DVX=60;const DV_TICK=200;
 function dvTick(){
-  if(!DV)return;DV.t=Math.min(DV.t+1,DV.total);
+  if(!DV)return;DV.t=Math.min(DV.t+DVX*DV_TICK/60000,DV.total);
   for(const e of DV.ev)if(e.drop&&DV.t>=e.t&&!DV.receipts.includes(e.drop)){DV.receipts.push(e.drop);
     $('dvRec').innerHTML=DV.receipts.map(d=>`<div class="veh pick"><span><b>${d.h.name.replace(' (sample)','')}</b><br><span class="muted">${fmt(d.kg,1)} kg ≈ ${fmt(d.kg/D.cfg.kgMeal)} meals · ${DV.b.item} · batch ${DV.b.code}</span></span><span class="pill p-good">Received</span></div>`).join('')}
   if(DV.t>=DV.total){clearInterval(dvTimer);dvTimer=null;$('dvPause').disabled=true;const b=PT.batches.find(x=>x.code===DV.b.code);if(b){b.status=3;savePT()}}
@@ -1293,8 +1294,11 @@ function bindDelivery(){
   $('dvBatch').addEventListener('change',()=>{if(!DV)renderDelivery()});
   $('dvGo').addEventListener('click',()=>{if(DV&&DV.t>=DV.total){DV=null;renderDelivery()}const b=dvBatches().find(x=>x.code===$('dvBatch').value)||dvBatches()[0];if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';$('dvFig').scrollIntoView({behavior:'smooth',block:'center'});
     const pb=PT.batches.find(x=>x.code===b.code);if(pb){pb.status=1;savePT()}
-    dvTimer=setInterval(dvTick,250);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
-  $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,250);$('dvPause').textContent='Pause'}});
+    dvTimer=setInterval(dvTick,DV_TICK);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
+  $('dvSpeed').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;DVX=+b.dataset.x;
+    $('dvSpeed').querySelectorAll('[data-x]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    $('dvSpeedT').textContent=DVX===1?'Real time: true road speed, so a 50-minute trip takes 50 minutes.':DVX===240?'Fast: 1 minute of the trip takes a quarter of a second.':`${DVX}×: 1 minute of the trip takes ${fmt(60/DVX,0)} second${DVX===60?'':'s'}.`});
+  $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,DV_TICK);$('dvPause').textContent='Pause'}});
   $('dvReset').addEventListener('click',()=>{clearInterval(dvTimer);dvTimer=null;if(DV){const pb=PT.batches.find(x=>x.code===DV.b.code);if(pb&&pb.status<3){pb.status=0;savePT()}}DV=null;$('dvRec').innerHTML='<p class="muted">No deliveries yet.</p>';$('dvPause').disabled=true;renderDelivery()});
 }
 
