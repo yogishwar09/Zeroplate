@@ -1010,6 +1010,8 @@ function ptDefault(){const now=Date.now();return{college:'MGIT',seq:3,batches:[
   {code:'PEC-01',college:'PEC',item:'Biryani',kg:15,cooked:now-35*60000,safe:240,status:0},
   {code:'MGIT-01',college:'MGIT',item:'Roti',kg:9,cooked:now-70*60000,safe:240,status:0}],plan:null}}
 if(!PT)PT=ptDefault();
+/* demo batches start fresh on every visit; your own packed batches are kept while still safe */
+{const f=ptDefault();PT.batches=PT.batches.filter(b=>b.mine&&b.status===0&&Math.round(b.safe-(Date.now()-b.cooked)/60000)>30).concat(f.batches);PT.plan=null;PT.seq=Math.max(PT.seq||3,3);try{localStorage.setItem('zp_point',JSON.stringify(PT))}catch(e){}}
 const ST=['Packed','Picked up','At transfer station','Delivered'];
 const colOf=id=>NET.colleges.find(c=>c.id===id)||NET.colleges[0];
 function leftMin(b){return Math.round(b.safe-(Date.now()-b.cooked)/60000)}
@@ -1189,6 +1191,7 @@ function renderOpt(plan){
   $('dvOpt').innerHTML=`<thead><tr><th>Vehicle</th><th>Visiting order</th><th class="num">Road km</th><th class="num">Trip</th><th class="num">Window to spare</th><th></th></tr></thead><tbody>`+O.opts.map(o=>`<tr${o===best?' style="background:light-dark(#e8f4ec,#163021)"':''}><td>${o.v.id} · ${o.v.type}</td><td>MGIT → ${o.order.map(h=>h.kind).join(' → ')}${S.peak&&o.jam?' <span class="pill p-bad">through jam</span>':''}</td><td class="num">${fmt(o.km,1)}</td><td class="num">${fmt(o.t)} min</td><td class="num">${fmt(plan.startLeft-o.t)} min</td><td>${o===best?'<span class="pill p-good">Chosen</span>':o===nv?'<span class="pill p-warn">Usual pick</span>':''}</td></tr>`).join('')+'</tbody>';
 }
 function renderDelivery(){
+  if(!DV&&!dvBatches().length){const n=++PT.seq,it=['Meals','Biryani','Roti','Idly'][n%4];PT.batches.push({code:'MGIT-'+String(n).padStart(2,'0'),college:'MGIT',item:it,kg:[12,10,9,8][n%4],cooked:Date.now()-40*60000,safe:240,status:0});savePT()}
   const bs=DV?[DV.b,...dvBatches().filter(x=>x.code!==DV.b.code)]:dvBatches(),sel=$('dvBatch'),keep=sel.value;
   sel.innerHTML=bs.length?bs.map(b=>`<option value="${b.code}">${b.code} · ${b.item} · ${fmt(b.kg,1)} kg</option>`).join(''):'<option value="">No packed MGIT batch: pack one at the food point</option>';
   if(DV)sel.value=DV.b.code;else if(keep&&bs.some(b=>b.code===keep))sel.value=keep;
@@ -1197,7 +1200,7 @@ function renderDelivery(){
   const P=DV_PLACES.point,pick=DV?DV.veh.id:(b?dvPlan(b).veh.id:'');
   if(!RG)buildRoads();
   $('dvVehicles').innerHTML=DV_PLACES.vehicles.slice().sort((x,z)=>roadC(x,P).min-roadC(z,P).min).map(v=>`<div class="veh ${v.id===pick?'pick':''}"><span><b>${v.id}</b> · ${v.type} · carries ${v.cap} kg<br><span class="muted">${fmt(roadC(v,P).km,1)} km by road · about ${fmt(roadC(v,P).min)} min to MGIT</span></span><span class="pill ${v.busy?'p-bad':v.id===pick?'p-good':'p-info'}">${v.busy?'On another trip':v.id===pick?'Assigned':'Available'}</span></div>`).join('');
-  $('dvGo').disabled=!b||!!DV;$('dvPeak').disabled=!!DV;
+  $('dvGo').disabled=!b||!!(DV&&DV.t<DV.total);$('dvPeak').disabled=!!DV;
   let plan=DV;
   if(!plan&&b){const rk=b.code+'|'+S.peak;if(REAL.ready&&!REAL.routeFail){if(REAL.plans[rk])plan=REAL.plans[rk];else{realPlan(b).then(()=>renderDelivery()).catch(()=>renderDelivery())}}if(!plan)plan=dvPlan(b)}
   if(!plan){$('dvLeft').textContent='--';$('dvEta').textContent='--';$('dvMeals').textContent='--';$('dvTL').innerHTML='';drawDv();return}
@@ -1288,7 +1291,7 @@ function bindDelivery(){
     if(on&&!REAL.map&&!REAL.failed)initRealMap();$('dvRealMap').hidden=!(on&&REAL.ready);$('dvMap').style.visibility=(on&&REAL.ready)?'hidden':'visible';
     if(REAL.map)REAL.map.resize();renderDelivery()});
   $('dvBatch').addEventListener('change',()=>{if(!DV)renderDelivery()});
-  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';$('dvFig').scrollIntoView({behavior:'smooth',block:'center'});
+  $('dvGo').addEventListener('click',()=>{if(DV&&DV.t>=DV.total){DV=null;renderDelivery()}const b=dvBatches().find(x=>x.code===$('dvBatch').value)||dvBatches()[0];if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';$('dvFig').scrollIntoView({behavior:'smooth',block:'center'});
     const pb=PT.batches.find(x=>x.code===b.code);if(pb){pb.status=1;savePT()}
     dvTimer=setInterval(dvTick,250);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
   $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,250);$('dvPause').textContent='Pause'}});
