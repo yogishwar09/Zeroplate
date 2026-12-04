@@ -137,6 +137,16 @@ textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;border
 .ptname{font:800 clamp(22px,3vw,30px) Archivo,sans-serif;color:var(--leaf)}
 .check label{display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0}
 .check input{width:20px;height:20px;accent-color:var(--leaf)}
+.zpm{display:flex;flex-direction:column;align-items:center;cursor:default;z-index:2}
+.zpm.veh{z-index:5}
+.zpm .card{display:flex;gap:8px;align-items:center;background:#fff;border:2.5px solid var(--c);border-radius:12px;padding:7px 12px;box-shadow:0 6px 18px rgba(0,0,0,.28);white-space:nowrap;color:#13221a;font:14px/1.2 Inter,system-ui,sans-serif}
+.zpm .card b{display:block;font-weight:800;font-size:15px}.zpm .card small{display:block;color:#4d5d55;font-size:12px;margin-top:1px}
+.zpm .ic{font-size:24px;line-height:1}
+.zpm .stem{width:3px;height:18px;background:var(--c)}
+.zpm .dot{width:16px;height:16px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c),0 2px 6px rgba(0,0,0,.4)}
+.zpm.dim{opacity:.8;transform:scale(.85);transform-origin:bottom center}
+.zpm.veh .card{background:#fff7d6}
+.dvwide{margin-bottom:18px}
 .gw{border-radius:16px;padding:16px 18px;color:#fff;background:var(--leaf)}
 .gw.amber{background:#b7791f}.gw.red{background:var(--chili)}
 .gw b{display:block;font:800 clamp(30px,4vw,44px)/1.05 Archivo,sans-serif;font-variant-numeric:tabular-nums}
@@ -310,7 +320,19 @@ section[hidden]{display:none}
 <!-- DELIVERY -->
 <section id="v-delivery" hidden>
   <div class="vh"><div><h1>Golden-hour food dispatch</h1><p>Cooked food has a "golden window", just like an ambulance's golden hour. When a batch is packed at the food point, ZeroPlate calls the nearest available vehicle, which picks up and delivers to the nearest old-age home and orphanage before the window closes.</p></div></div>
-  <div class="side">
+    <div class="dvwide">
+      <div class="kpis" style="margin:0 0 14px;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="gw" id="dvGW"><b id="dvLeft">--</b><span>golden window left</span></div>
+        <div class="kpi"><b id="dvEta">--</b><span id="dvEtaL">last delivery</span></div>
+        <div class="kpi"><b id="dvMeals">--</b><span>meals on board</span></div>
+      </div>
+      <div class="panel"><div class="vh" style="margin:0 0 6px;align-items:center"><div><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS" style="margin:0">Real Hyderabad 3D map · scroll to zoom · right-drag to tilt and rotate · homes are samples</p></div>
+          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="true">Follow vehicle</button><button class="chip" type="button" id="dvTilt" aria-pressed="true">3D view</button><button class="chip" type="button" id="dvFit">Show whole route</button></div></div>
+        <div class="fig" style="height:min(80vh,780px);min-height:620px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
+        <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><a class="btn alt" id="dvGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none">Open driver route in Google Maps ↗</a><span class="muted" id="dvMode"></span></p>
+        <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle &amp; planned route</span><span><i style="background:var(--leaf)"></i>Food point &amp; route driven</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span><span><i style="background:#8a96a8"></i>Main road (35 km/h)</span><span><i style="background:var(--chili)"></i>Jammed junction (peak hour)</span></div></div>
+  </div>
+<div class="side">
     <div class="panel">
       <h3>1 · Choose a packed batch</h3>
       <label for="dvBatch">From the food point shelf</label><select id="dvBatch"></select>
@@ -321,16 +343,6 @@ section[hidden]{display:none}
       <p class="muted" style="margin:8px 0 0">Demo runs fast: 1 minute of the trip takes a quarter of a second.</p>
     </div>
     <div class="stack-gap">
-      <div class="kpis" style="margin:0;grid-template-columns:repeat(3,minmax(0,1fr))">
-        <div class="gw" id="dvGW"><b id="dvLeft">--</b><span>golden window left</span></div>
-        <div class="kpi"><b id="dvEta">--</b><span id="dvEtaL">last delivery</span></div>
-        <div class="kpi"><b id="dvMeals">--</b><span>meals on board</span></div>
-      </div>
-      <div class="panel"><div class="vh" style="margin:0 0 6px;align-items:center"><div><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS" style="margin:0">3D city view · drag to rotate · locations approximate, homes are samples</p></div>
-          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="false">Follow vehicle</button><button class="chip" type="button" id="dvTilt" aria-pressed="false">3D tilt</button></div></div>
-        <div class="fig" style="min-height:560px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
-        <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><a class="btn alt" id="dvGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none">Open driver route in Google Maps ↗</a><span class="muted" id="dvMode"></span></p>
-        <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle &amp; planned route</span><span><i style="background:var(--leaf)"></i>Food point &amp; route driven</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span><span><i style="background:#8a96a8"></i>Main road (35 km/h)</span><span><i style="background:var(--chili)"></i>Jammed junction (peak hour)</span></div></div>
       <div class="panel"><h3>Route optimiser</h3><p class="sub" id="dvOptS">Every free vehicle and every visiting order is tried on the road network; the fastest safe plan wins.</p>
         <div class="kpis" id="dvOptK" style="margin:0 0 12px"></div><div class="scroll"><table id="dvOpt"></table></div></div>
       <div class="g2e">
@@ -1269,13 +1281,14 @@ function bindDelivery(){
   $('dvRotL').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()-20});CAM.rot-=.35;drawDv(DV||currentPlan())});
   $('dvRotR').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()+20});CAM.rot+=.35;drawDv(DV||currentPlan())});
   $('dvFollow').addEventListener('click',()=>{const b=$('dvFollow');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');drawDv(DV||currentPlan())});
-  $('dvTilt').addEventListener('click',()=>{const b=$('dvTilt'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(REAL.map)REAL.map.easeTo({pitch:on?55:0,bearing:on?-20:0,duration:700})});
+  $('dvTilt').addEventListener('click',()=>{const b=$('dvTilt'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(REAL.map)REAL.map.easeTo({pitch:on?58:0,bearing:on?-20:0,duration:700})});
+  $('dvFit').addEventListener('click',()=>{if(!realOn())return;REAL.fitted=false;$('dvFollow').setAttribute('aria-pressed','false');renderDelivery()});
   $('dvPeak').addEventListener('click',()=>{if(DV)return;S.peak=!S.peak;$('dvPeak').setAttribute('aria-pressed',S.peak);ROADCACHE={};REAL.fitted=false;renderDelivery()});
   $('dvReal').addEventListener('click',()=>{const on=$('dvReal').getAttribute('aria-pressed')!=='true';$('dvReal').setAttribute('aria-pressed',on);
     if(on&&!REAL.map&&!REAL.failed)initRealMap();$('dvRealMap').hidden=!(on&&REAL.ready);$('dvMap').style.visibility=(on&&REAL.ready)?'hidden':'visible';
     if(REAL.map)REAL.map.resize();renderDelivery()});
   $('dvBatch').addEventListener('change',()=>{if(!DV)renderDelivery()});
-  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';
+  $('dvGo').addEventListener('click',()=>{const b=dvBatches().find(x=>x.code===$('dvBatch').value);if(!b)return;const rk=b.code+'|'+S.peak;DV=(REAL.ready&&REAL.plans[rk])?{...REAL.plans[rk],t:0,receipts:[]}:dvPlan(b);DV.start=Date.now();$('dvRec').innerHTML='<p class="muted">On the way…</p>';$('dvFig').scrollIntoView({behavior:'smooth',block:'center'});
     const pb=PT.batches.find(x=>x.code===b.code);if(pb){pb.status=1;savePT()}
     dvTimer=setInterval(dvTick,250);$('dvPause').disabled=false;$('dvPause').textContent='Pause';renderDelivery()});
   $('dvPause').addEventListener('click',()=>{if(dvTimer){clearInterval(dvTimer);dvTimer=null;$('dvPause').textContent='Resume'}else if(DV&&DV.t<DV.total){dvTimer=setInterval(dvTick,250);$('dvPause').textContent='Pause'}});
@@ -1300,7 +1313,7 @@ async function initRealMap(){
   const P=DV_PLACES.point;let loaded=false;
   try{
     $('dvRealMap').hidden=false;
-    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13,pitch:0,bearing:0,antialias:true,attributionControl:{compact:true}});
+    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13.4,pitch:58,bearing:-20,maxPitch:75,antialias:true,attributionControl:{compact:true}});
     REAL.map=m;
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
     m.addControl(new maplibregl.FullscreenControl(),'top-right');
@@ -1316,6 +1329,7 @@ async function initRealMap(){
       m.addLayer({id:'zp-veh',type:'fill-extrusion',source:'zp-veh',paint:{'fill-extrusion-color':'#ffcf33','fill-extrusion-height':38,'fill-extrusion-base':4,'fill-extrusion-opacity':1}});
       m.addLayer({id:'zp-pins',type:'circle',source:'zp-pins',paint:{'circle-radius':['get','r'],'circle-color':['get','color'],'circle-stroke-color':'#ffffff','circle-stroke-width':3}});
       m.addLayer({id:'zp-labels',type:'symbol',source:'zp-labels',layout:{'text-field':['get','label'],'text-font':['Noto Sans Bold'],'text-size':13,'text-offset':[0,-2.2],'text-anchor':'bottom','text-allow-overlap':true},paint:{'text-color':'#13221a','text-halo-color':'#ffffff','text-halo-width':2}});
+      m.setLayoutProperty('zp-labels','visibility','none');
       REAL.ready=true;$('dvMap').style.visibility='hidden';
       $('dvMode').textContent='Real map: © OpenStreetMap contributors · OpenFreeMap tiles · routes by OSRM';
       renderDelivery()});
@@ -1355,6 +1369,26 @@ async function realPlan(b){
   job.catch(()=>{delete REAL.pending[key];REAL.routeFail=true;$('dvMode').textContent='Real map loaded, but the routing service is unreachable; using the schematic road network for times.'});
   return job;
 }
+
+/* ---------- named location cards on the real map ---------- */
+const MK={};
+function mkEl(id){if(MK[id])return MK[id];const el=document.createElement('div');el.className='zpm';
+  const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([78.36,17.4]).addTo(REAL.map);MK[id]={el,mk};return MK[id]}
+function setMk(id,lon,lat,color,icon,title,sub,dim,veh){const o=mkEl(id);o.mk.setLngLat([lon,lat]);
+  o.el.style.setProperty('--c',color);o.el.classList.toggle('dim',!!dim);o.el.classList.toggle('veh',!!veh);
+  const h=`<div class="card"><span class="ic">${icon}</span><span><b>${title}</b><small>${sub}</small></span></div><div class="stem"></div><div class="dot"></div>`;
+  if(o.h!==h){o.el.innerHTML=h;o.h=h}}
+function drawMarkers(plan){
+  const P=DV_PLACES.point,area=n=>(n.split(',')[1]||'').trim();
+  setMk('pt',P.lon,P.lat,'#1d8a4c','🏫',`${PT.college||'MGIT'} Food Point`,'Pickup · Gandipet, Kokapet');
+  DV_PLACES.homes.forEach((h,i)=>{const k=plan?plan.drops.findIndex(d=>d.h===h):-1,got=DV&&DV.receipts.find(r=>r.h===h);
+    const sub=got?`✓ ${fmt(got.kg,1)} kg delivered`:k>=0?`Stop ${k+1} · ${area(h.name)} · up to ${h.cap} kg`:`${area(h.name)} · sample`;
+    setMk('h'+i,h.lon,h.lat,got?'#1d8a4c':k>=0?'#2563c9':'#8aa0c4',h.kind==='Orphanage'?'🧒':'👵',h.kind,sub,k<0)});
+  DV_PLACES.vehicles.forEach((v,i)=>{const mine=plan&&v===plan.veh;let lon=v.lon,lat=v.lat;
+    if(mine&&DV&&DV.real){const c=realPos(DV);lon=c.lon;lat=c.lat}
+    const st=mine?(DV&&DV.real?(DV.t>=DV.total?'Trip complete':'On the way'):'Assigned'):v.busy?'On another trip':'Available';
+    setMk('v'+i,lon,lat,v.busy&&!mine?'#9aa3ad':'#e0a000',v.type==='Mini van'?'🚐':'🛺',v.id,`${v.type} · ${st}`,!mine,mine)});
+}
 function realPos(plan){ // [lon,lat,heading] along the real road geometry at plan.t
   const L=plan.legs.find(l=>plan.t>=l.t0&&plan.t<=l.t1)||(plan.t>=plan.total?plan.legs[plan.legs.length-1]:plan.legs[0]);
   const C=L.coords,d=[0];for(let i=1;i<C.length;i++)d.push(d[i-1]+Math.hypot((C[i][0]-C[i-1][0])*Math.cos(C[i][1]*Math.PI/180),C[i][1]-C[i-1][1]));
@@ -1386,12 +1420,13 @@ function drawReal(plan){
     m.getSource('zp-veh').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:vehPoly(cur.lon,cur.lat,cur.hd)}}]});
     m.getSource('zp-vehpt').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}}]});
     labs.push({type:'Feature',properties:{label:plan.veh.id},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}});pins.push(pin(cur.lon,cur.lat,'#f2b705',10));
-    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:Math.max(m.getZoom(),14.5),duration:240,easing:x=>x});
+    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:Math.max(m.getZoom(),15.3),pitch:Math.max(m.getPitch(),55),duration:240,easing:x=>x});
     else if(!DV&&!REAL.fitted){REAL.fitted=true;const all=plan.legs.flatMap(l=>l.coords);const lo=all.map(c=>c[0]),la=all.map(c=>c[1]);
-      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:70,pitch:m.getPitch(),bearing:m.getBearing(),duration:900})}
+      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:{top:120,bottom:70,left:90,right:90},pitch:$('dvTilt').getAttribute('aria-pressed')==='true'?55:0,bearing:$('dvTilt').getAttribute('aria-pressed')==='true'?-20:0,duration:1200})}
     const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`;
   }else{m.getSource('zp-plan').setData({type:'FeatureCollection',features:[]});m.getSource('zp-done').setData({type:'FeatureCollection',features:[]})}
   m.getSource('zp-labels').setData({type:'FeatureCollection',features:labs});m.getSource('zp-pins').setData({type:'FeatureCollection',features:pins});
+  drawMarkers(plan);
 }
 
 /* ---------- evidence ---------- */
