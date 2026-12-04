@@ -113,7 +113,7 @@ SAFE_MINUTES = {"insulated_hot_box": 240, "covered_container": 120}  # from cook
 
 # Collection network (approximate locations; recipients are SAMPLES to replace with registered agencies)
 PARTNER_COLLEGES = [
-    {"id": "MGIT", "name": "MGIT, Gandipet", "lat": 17.4116, "lon": 78.3207},
+    {"id": "MGIT", "name": "MGIT, Gandipet", "lat": 17.3911, "lon": 78.3221},
     {"id": "CMR", "name": "CMR, Kandlakoya", "lat": 17.5959, "lon": 78.4869},
     {"id": "PEC", "name": "Pallavi Engineering College, Kuntloor", "lat": 17.3608, "lon": 78.6115},
 ]
