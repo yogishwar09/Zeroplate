@@ -327,8 +327,8 @@ section[hidden]{display:none}
         <div class="kpi"><b id="dvMeals">--</b><span>meals on board</span></div>
       </div>
       <div class="panel"><div class="vh" style="margin:0 0 6px;align-items:center"><div><h3 id="dvMapT">Route</h3><p class="sub" id="dvMapS" style="margin:0">3D city view · drag to rotate · locations approximate, homes are samples</p></div>
-          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="true">Follow vehicle</button></div></div>
-        <div class="fig" style="min-height:460px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
+          <div class="chips"><button class="chip" type="button" id="dvReal" aria-pressed="true">Real Hyderabad map</button><button class="chip" type="button" id="dvPeak" aria-pressed="false">Peak-hour traffic</button><button class="chip" type="button" id="dvRotL" aria-label="Rotate left">⟲</button><button class="chip" type="button" id="dvRotR" aria-label="Rotate right">⟳</button><button class="chip" type="button" id="dvFollow" aria-pressed="false">Follow vehicle</button><button class="chip" type="button" id="dvTilt" aria-pressed="false">3D tilt</button></div></div>
+        <div class="fig" style="min-height:560px;cursor:grab;touch-action:none" id="dvFig"><svg id="dvMap" role="img" aria-label="3D delivery map"></svg><div id="dvRealMap" style="position:absolute;inset:0;border-radius:14px;overflow:hidden" hidden></div></div>
         <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><a class="btn alt" id="dvGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none">Open driver route in Google Maps ↗</a><span class="muted" id="dvMode"></span></p>
         <div class="legend"><span><i style="background:var(--tur)"></i>Vehicle &amp; planned route</span><span><i style="background:var(--leaf)"></i>Food point &amp; route driven</span><span><i style="background:var(--sky)"></i>Old-age home / orphanage</span><span><i style="background:#8a96a8"></i>Main road (35 km/h)</span><span><i style="background:var(--chili)"></i>Jammed junction (peak hour)</span></div></div>
       <div class="panel"><h3>Route optimiser</h3><p class="sub" id="dvOptS">Every free vehicle and every visiting order is tried on the road network; the fastest safe plan wins.</p>
@@ -1261,14 +1261,15 @@ function dvTick(){
   renderDelivery();
 }
 function bindDelivery(){
-  const fig=$('dvFig');let drag=null;
-  fig.addEventListener('pointerdown',e=>{drag={x:e.clientX,r:CAM.rot};fig.setPointerCapture(e.pointerId);fig.style.cursor='grabbing'});
+  const fig=$('dvFig');let drag=null;const realOn=()=>REAL.ready&&!$('dvRealMap').hidden;
+  fig.addEventListener('pointerdown',e=>{if(realOn())return;drag={x:e.clientX,r:CAM.rot};fig.setPointerCapture(e.pointerId);fig.style.cursor='grabbing'});
   fig.addEventListener('pointermove',e=>{if(!drag)return;CAM.rot=drag.r+(e.clientX-drag.x)/220;drawDv(DV||currentPlan())});
   fig.addEventListener('pointerup',()=>{drag=null;fig.style.cursor='grab'});
-  fig.addEventListener('wheel',e=>{e.preventDefault();CAM.zoom=Math.min(2.2,Math.max(.6,CAM.zoom*(e.deltaY<0?1.1:.9)));drawDv(DV||currentPlan())},{passive:false});
-  $('dvRotL').addEventListener('click',()=>{CAM.rot-=.35;drawDv(DV||currentPlan())});
-  $('dvRotR').addEventListener('click',()=>{CAM.rot+=.35;drawDv(DV||currentPlan())});
+  fig.addEventListener('wheel',e=>{if(realOn())return;e.preventDefault();CAM.zoom=Math.min(2.2,Math.max(.6,CAM.zoom*(e.deltaY<0?1.1:.9)));drawDv(DV||currentPlan())},{passive:false});
+  $('dvRotL').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()-20});CAM.rot-=.35;drawDv(DV||currentPlan())});
+  $('dvRotR').addEventListener('click',()=>{if(realOn())return REAL.map.easeTo({bearing:REAL.map.getBearing()+20});CAM.rot+=.35;drawDv(DV||currentPlan())});
   $('dvFollow').addEventListener('click',()=>{const b=$('dvFollow');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');drawDv(DV||currentPlan())});
+  $('dvTilt').addEventListener('click',()=>{const b=$('dvTilt'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(REAL.map)REAL.map.easeTo({pitch:on?55:0,bearing:on?-20:0,duration:700})});
   $('dvPeak').addEventListener('click',()=>{if(DV)return;S.peak=!S.peak;$('dvPeak').setAttribute('aria-pressed',S.peak);ROADCACHE={};REAL.fitted=false;renderDelivery()});
   $('dvReal').addEventListener('click',()=>{const on=$('dvReal').getAttribute('aria-pressed')!=='true';$('dvReal').setAttribute('aria-pressed',on);
     if(on&&!REAL.map&&!REAL.failed)initRealMap();$('dvRealMap').hidden=!(on&&REAL.ready);$('dvMap').style.visibility=(on&&REAL.ready)?'hidden':'visible';
@@ -1299,17 +1300,21 @@ async function initRealMap(){
   const P=DV_PLACES.point;let loaded=false;
   try{
     $('dvRealMap').hidden=false;
-    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13.3,pitch:62,bearing:-28,antialias:true,attributionControl:{compact:true}});
+    const m=new maplibregl.Map({container:'dvRealMap',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.lon,P.lat],zoom:13,pitch:0,bearing:0,antialias:true,attributionControl:{compact:true}});
     REAL.map=m;
+    m.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+    m.addControl(new maplibregl.FullscreenControl(),'top-right');
+    m.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
     setTimeout(()=>{if(!loaded)realFail('map tiles blocked or offline')},9000);
     m.on('load',()=>{loaded=true;
       const empty={type:'FeatureCollection',features:[]};
-      for(const id of ['zp-plan','zp-done','zp-places','zp-labels','zp-veh','zp-vehpt'])m.addSource(id,{type:'geojson',data:empty});
+      for(const id of ['zp-plan','zp-done','zp-places','zp-labels','zp-veh','zp-vehpt','zp-pins'])m.addSource(id,{type:'geojson',data:empty});
       m.addLayer({id:'zp-plan',type:'line',source:'zp-plan',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f2b705','line-width':6,'line-dasharray':[1.4,1.1],'line-opacity':.95}});
       m.addLayer({id:'zp-done',type:'line',source:'zp-done',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#1d8a4c','line-width':7}});
       m.addLayer({id:'zp-places',type:'fill-extrusion',source:'zp-places',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.95}});
       m.addLayer({id:'zp-vehpt',type:'circle',source:'zp-vehpt',paint:{'circle-radius':22,'circle-color':'#f2b705','circle-opacity':.25,'circle-stroke-color':'#f2b705','circle-stroke-width':2}});
       m.addLayer({id:'zp-veh',type:'fill-extrusion',source:'zp-veh',paint:{'fill-extrusion-color':'#ffcf33','fill-extrusion-height':38,'fill-extrusion-base':4,'fill-extrusion-opacity':1}});
+      m.addLayer({id:'zp-pins',type:'circle',source:'zp-pins',paint:{'circle-radius':['get','r'],'circle-color':['get','color'],'circle-stroke-color':'#ffffff','circle-stroke-width':3}});
       m.addLayer({id:'zp-labels',type:'symbol',source:'zp-labels',layout:{'text-field':['get','label'],'text-font':['Noto Sans Bold'],'text-size':13,'text-offset':[0,-2.2],'text-anchor':'bottom','text-allow-overlap':true},paint:{'text-color':'#13221a','text-halo-color':'#ffffff','text-halo-width':2}});
       REAL.ready=true;$('dvMap').style.visibility='hidden';
       $('dvMode').textContent='Real map: © OpenStreetMap contributors · OpenFreeMap tiles · routes by OSRM';
@@ -1368,6 +1373,9 @@ function drawReal(plan){
     feats.push({type:'Feature',properties:{color:on?'#2563c9':'#9fb6dd',h:on?120:50},geometry:{type:'Polygon',coordinates:hexPoly(h.lon,h.lat,55)}});
     if(on)labs.push({type:'Feature',properties:{label:`${h.kind}${got?' ✓ '+fmt(got.kg,1)+' kg':''}`},geometry:{type:'Point',coordinates:[h.lon,h.lat]}})}
   for(const v of DV_PLACES.vehicles){if(plan&&v===plan.veh)continue;feats.push({type:'Feature',properties:{color:v.busy?'#9aa3ad':'#e0a800',h:30},geometry:{type:'Polygon',coordinates:hexPoly(v.lon,v.lat,30)}})}
+  const pin=(lon,lat,color,r)=>({type:'Feature',properties:{color,r},geometry:{type:'Point',coordinates:[lon,lat]}}),pins=[pin(P.lon,P.lat,'#1d8a4c',11)];
+  for(const h of DV_PLACES.homes){const on=plan&&plan.drops.some(d=>d.h===h);pins.push(pin(h.lon,h.lat,on?'#2563c9':'#9fb6dd',on?10:7))}
+  for(const v of DV_PLACES.vehicles){if(plan&&v===plan.veh)continue;pins.push(pin(v.lon,v.lat,v.busy?'#9aa3ad':'#e0a800',7))}
   m.getSource('zp-places').setData({type:'FeatureCollection',features:feats});
   const ln=c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
   if(plan&&plan.real){
@@ -1377,13 +1385,13 @@ function drawReal(plan){
     m.getSource('zp-done').setData({type:'FeatureCollection',features:doneF.filter(f=>f.geometry.coordinates.length>1)});
     m.getSource('zp-veh').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:vehPoly(cur.lon,cur.lat,cur.hd)}}]});
     m.getSource('zp-vehpt').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}}]});
-    labs.push({type:'Feature',properties:{label:plan.veh.id},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}});
-    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:15.2,pitch:65,bearing:cur.hd*180/Math.PI,duration:240,easing:x=>x});
+    labs.push({type:'Feature',properties:{label:plan.veh.id},geometry:{type:'Point',coordinates:[cur.lon,cur.lat]}});pins.push(pin(cur.lon,cur.lat,'#f2b705',10));
+    if(DV&&DV.real&&$('dvFollow').getAttribute('aria-pressed')==='true'&&DV.t<DV.total)m.easeTo({center:[cur.lon,cur.lat],zoom:Math.max(m.getZoom(),14.5),duration:240,easing:x=>x});
     else if(!DV&&!REAL.fitted){REAL.fitted=true;const all=plan.legs.flatMap(l=>l.coords);const lo=all.map(c=>c[0]),la=all.map(c=>c[1]);
-      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:70,pitch:60,bearing:-28,duration:900})}
+      m.fitBounds([[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]],{padding:70,pitch:m.getPitch(),bearing:m.getBearing(),duration:900})}
     const o=plan.route;$('dvGmaps').href=`https://www.google.com/maps/dir/?api=1&origin=${o[0].lat},${o[0].lon}&destination=${o[3].lat},${o[3].lon}&waypoints=${o[1].lat},${o[1].lon}|${o[2].lat},${o[2].lon}&travelmode=driving`;
   }else{m.getSource('zp-plan').setData({type:'FeatureCollection',features:[]});m.getSource('zp-done').setData({type:'FeatureCollection',features:[]})}
-  m.getSource('zp-labels').setData({type:'FeatureCollection',features:labs});
+  m.getSource('zp-labels').setData({type:'FeatureCollection',features:labs});m.getSource('zp-pins').setData({type:'FeatureCollection',features:pins});
 }
 
 /* ---------- evidence ---------- */
