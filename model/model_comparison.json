@@ -1,0 +1,76 @@
+{
+  "test_period": "2026-11-01 to 2026-11-21",
+  "models": {
+    "Usual cooking (today)": {
+      "mae_kg": 11.81,
+      "waste_kg": 3007.6,
+      "ran_out": 80
+    },
+    "Linear Regression": {
+      "mae_kg": 7.5,
+      "accuracy_pct": 82.0,
+      "r2": 0.885,
+      "waste_kg": 2031.0,
+      "waste_reduction_pct": 32.5,
+      "ran_out": 103
+    },
+    "Decision Tree": {
+      "mae_kg": 4.97,
+      "accuracy_pct": 88.1,
+      "r2": 0.955,
+      "waste_kg": 1510.8,
+      "waste_reduction_pct": 49.8,
+      "ran_out": 78
+    },
+    "Random Forest (ZeroPlate)": {
+      "mae_kg": 4.28,
+      "accuracy_pct": 89.7,
+      "r2": 0.96,
+      "waste_kg": 1528.0,
+      "waste_reduction_pct": 49.2,
+      "ran_out": 45
+    }
+  },
+  "decision_tree_rules_top": [
+    "|--- cat__dish_Meals <= 0.5",
+    "|   |--- cat__dish_Biryani <= 0.5",
+    "|   |   |--- cat__dish_Idly <= 0.5",
+    "|   |   |   |--- cat__category_curry <= 0.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |   |--- cat__category_curry >  0.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |--- cat__dish_Idly >  0.5",
+    "|   |   |   |--- num__day_of_week <= 4.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |   |--- num__day_of_week >  4.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |--- cat__dish_Biryani >  0.5",
+    "|   |   |--- num__is_holiday <= 0.5",
+    "|   |   |   |--- cat__meal_Dinner <= 0.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |   |--- cat__meal_Dinner >  0.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |--- num__is_holiday >  0.5",
+    "|   |   |   |--- cat__meal_Dinner <= 0.5",
+    "|   |   |   |   |--- value: [27.6]",
+    "|   |   |   |--- cat__meal_Dinner >  0.5",
+    "|   |   |   |   |--- value: [32.8]",
+    "|--- cat__dish_Meals >  0.5",
+    "|   |--- num__is_holiday <= 0.5",
+    "|   |   |--- cat__meal_Lunch <= 0.5",
+    "|   |   |   |--- num__is_event <= 0.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |   |--- num__is_event >  0.5",
+    "|   |   |   |   |--- value: [67.4]",
+    "|   |   |--- cat__meal_Lunch >  0.5",
+    "|   |   |   |--- num__day_of_week <= 4.5",
+    "|   |   |   |   |--- truncated branch of depth 5",
+    "|   |   |   |--- num__day_of_week >  4.5",
+    "|   |   |   |   |--- truncated branch of depth 4",
+    "|   |--- num__is_holiday >  0.5",
+    "|   |   |--- cat__meal_Lunch <= 0.5",
+    "|   |   |   |--- value: [46.0]",
+    "|   |   |--- cat__meal_Lunch >  0.5",
+    "|   |   |   |--- value: [57.5]"
+  ]
+}
